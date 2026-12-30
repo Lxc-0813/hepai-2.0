@@ -33,6 +33,9 @@ test('同名多文件不默认配对，保留版本括号，可按 ID 提示',()
   const files=['甲.mp3','甲.flac','123.wav'].map(name=>({name}))
   assert.deepEqual(fileCandidates(rows,files).map(p=>p.file),[-1,-1,2])
   assert.equal(fileCandidates(rows,files)[0].ambiguous,true)
+  const versions=parsePlaylist([{id:1,title:'甲'},{id:2,title:'甲',version:'现场版'}]).rows
+  assert.ok(fileCandidates(versions,[files[0]]).every(x=>x.ambiguous && x.file===-1))
+  assert.deepEqual(fileCandidates([versions[0],versions[0]],[files[0]]).map(x=>x.file),[0,0])
 })
 
 test('长链接和短链只获取公开清单，响应不保留个人信息或音频 URL',async()=>{

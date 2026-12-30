@@ -108,6 +108,11 @@ select{border:1px solid #cad9ce;border-radius:10px;color:var(--green);font:inher
 #chooseMany:hover,#chooseMany:focus-visible{background:#285d4c}
 #chooseList{display:block;margin-top:18px;border:0;color:#e9f7eb;padding:0;border-bottom:1px solid #95bda6;border-radius:0;font-size:14px}
 #chooseList:hover,#chooseList:focus-visible{background:#285d4c}
+#connect{padding:16px 20px;border:1px solid #cedacb;border-radius:18px;flex-wrap:wrap}
+#connect button{background:#164738;color:white}
+#connect small{display:block}
+body.busy #connect{display:none}
+#quick input{max-width:75%}
 #mapping,#listOutcome,.panel{margin:18px 0;padding:22px;background:white;border:1px solid #d9e1d3;border-radius:18px}
 .toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0}
 .toolbar button,#mapping button,#listOutcome button,.panel button{padding:5px 13px;font-size:14px}
@@ -116,6 +121,23 @@ button:disabled{opacity:.5;cursor:default}
 #mappingRows small{display:block;font-size:12px}#mappingRows{max-height:50vh;overflow:auto}
 #mappingRows select{width:100%}
 #analyzeList{color:white;background:#164738}
+.panel summary{font-weight:650;cursor:pointer}
+.panel select{max-width:100%}
+.panel pre{background:#eff5eb;white-space:pre-wrap;max-height:225px;overflow:auto;font-size:12px}
+.panel p,.panel label,.panel li,.panel th,.panel td{font-size:14px}
+.panel label{display:flex;gap:6px;align-items:center}
+.panel table{width:100%;text-align:left;border-collapse:collapse}
+.panel :is(th,td){padding:10px 8px;border-bottom:1px solid #dce7d9;vertical-align:top}
+.panel th{min-width:86px}
+.panel h3{font-size:17px;margin:18px 0 5px}
+.panel input[type="text"]{max-width:100%;border:1px solid #bad1c2;border-radius:8px;padding:8px;font:inherit}
+.panel .excerpt{max-width:680px;margin:4px auto}
+.panel .tone small{font-size:12px}
+.panel .pool{display:flex;gap:6px 14px;flex-wrap:wrap;max-height:155px;overflow:auto}
+.panel .pool label{overflow-wrap:anywhere;min-width:0}
+.panel .action{background:#164738;color:white}
+#blindResult,#summaryWarning,#choiceState{font-size:14px;color:#984228}
+@media(max-width:620px){.panel{padding:14px}.panel :is(td,th){font-size:12px;padding:8px 4px}}
 #batch{margin-top:18px}
 #batchActions{justify-content:flex-start;margin-bottom:12px}
 #batchActions button{font-size:14px;padding:6px 15px}
@@ -150,6 +172,9 @@ button:disabled{opacity:.5;cursor:default}
 .excerpt{min-width:0;max-width:100%;padding:8px 0;text-align:left}
 .phraseHead{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:space-between}
 .phraseHead small{font-size:12px}
+.rateLine{display:block;text-align:right;margin:14px 0 -6px;color:#516b61;font-size:13px}
+.phraseHead .hear[data-voice]{background:#fff4df!important;color:#874823!important;border-color:#e8ceb2!important}
+.phraseHead .hear[data-voice][aria-pressed=true]{background:#ffe0bd!important}
 .notation{display:grid;overflow-x:auto;gap:3px;margin-top:6px;padding-bottom:3px;scrollbar-width:thin}
 .tone{position:relative;display:grid;text-align:center;justify-items:center;background:#f1f4ed;border-radius:7px;padding:11px 0 6px;box-shadow:inset 0 0 0 1px #e2eadd}
 .tone b{font:600 19px/1 Arial,sans-serif;position:relative}
@@ -241,6 +266,21 @@ button.hear[aria-pressed=true]::before{content:"■"}
 <input type="file" id="listFile" accept=".csv,.json,.tsv" hidden>
 </section>
 <div id="status" role="status" aria-live="polite"></div>
+<section id="connect" class="row">
+<div><h2>双人匹配</h2><small>已有两份偏好摘要？直接比较旋律、节奏和和声。</small></div>
+<button id="openQuick">比较两份摘要　↗</button>
+</section>
+<section id="quick" hidden class="panel">
+<div class="row"><h2>双人匹配</h2><button id="closeQuick">返回</button></div>
+<p>两人分别在「听歌偏好报告」中分析至少三首歌，展开「双人匹配」保存摘要。选择两份 JSON 即可在本机比较。</p>
+<div class="toolbar">
+<label>A 组 <input type="file" id="leftSummary" accept=".json"></label>
+<label>B 组 <input type="file" id="rightSummary" accept=".json"></label>
+</div>
+<p id="quickStatus" role="status"></p>
+<div id="quickTable" class="tableWrap" hidden><table><thead><tr><th>维度</th><th>共同点</th><th>差异较大的特征</th></tr></thead><tbody id="quickRows"></tbody></table></div>
+<small>如需听例句或为对方选歌，请先分析本地歌曲，再在报告中导入对方的摘要。</small>
+</section>
 <section id="mapping" hidden>
 <div class="row"><h2>核对歌单和本地音频</h2><button id="closeList">返回</button></div>
 <p class="note">只读取清单和你选择的本地音频。请核对同名、翻唱和现场版。可留空缺失项。</p>
@@ -265,6 +305,66 @@ button.hear[aria-pressed=true]::before{content:"■"}
 <progress id="batchProgress" max="1" aria-label="歌单分析进度"></progress>
 <details id="queueBox"><summary>曲目处理记录</summary><ol id="queue"></ol></details>
 <div id="listOutcome" hidden><p id="listMetrics"></p><button id="saveOutcome">导出清单与分析状态</button></div>
+<div id="preferenceTools" hidden>
+<details class="panel" id="inclusion">
+<summary>核对翻唱和重复版本</summary>
+<p>完全相同的文件和重复歌曲 ID 已自动去重。若多个版本属于同一作品，请只勾选想保留的一个。更改后会重新计算报告和摘要，清空当前对比。盲听记录请先保存。</p>
+<div id="includedSongs" class="pool"></div>
+<button id="recalculate">应用选择</button><small id="includeState" role="status"></small>
+</details>
+<details class="panel" id="matchPanel">
+<summary>双人匹配 · 预览和导入偏好摘要</summary>
+<p class="note">双方各分析至少 3 首歌，再自行交换 JSON。这里只比较统计分布，不会发送文件。请勿把含试听的个人报告当作偏好摘要。</p>
+<p id="summaryText"></p>
+<details><summary>查看将导出的全部字段</summary><pre id="summaryPreview"></pre></details>
+<div class="toolbar"><button id="saveSummary">保存我的偏好摘要</button>
+<select id="comparisonMode" aria-label="比较对象"><option value="friend">朋友的歌单</option><option value="control">我的对照歌单</option></select>
+<button id="readSummary" class="action">导入摘要并比较</button>
+<input type="file" id="summaryFile" accept=".json" hidden></div>
+<div id="summaryWarning" role="status"></div>
+<div id="matchResult" hidden>
+<h3 id="matchTitle"></h3>
+<p class="note">按曲目等权。每项两边都需至少 3 首可用歌曲。百分比为组内占比，括号内为可用曲数。</p>
+<div class="tableWrap"><table><thead><tr><th>维度</th><th>共同点</th><th>差异较大的特征</th></tr></thead><tbody id="comparisonRows"></tbody></table></div>
+<p id="matchInterpretation"></p>
+<div id="matchEvidence"></div>
+<section id="recommendations">
+<h3>从自己的歌单里给朋友选一首</h3>
+<p class="note">按朋友摘要中的旋律跨度、起音间隔和可用的和声变化排序。摘要不包含曲名，无法判断对方是否已经收藏。</p>
+<details id="pick"><summary>查看推荐与试听</summary><div id="recommendation"></div></details>
+<h3>做一次盲听</h3>
+<p class="note">勾选至少两首同风格的候选歌，系统从中挑选最接近对方偏好的一首，再随机抽一首作对照。交给朋友试听，投票后揭晓。不自动分享曲名或记录。</p>
+<div class="pool" id="blindPool"></div>
+<div class="toolbar"><button id="drawPair">随机排列 A / B</button></div>
+<section id="blind" hidden>
+<div id="blindAudio"></div>
+<div class="toolbar"><label>原因 <input type="text" id="blindWhy" maxlength="200" placeholder="可选"></label>
+<label><input type="checkbox" id="collect">愿意收藏所选歌曲</label></div>
+<div class="toolbar" id="votes"><button data-vote="0">偏爱 A</button><button data-vote="1">偏爱 B</button><button data-vote="2">没有明显偏好</button></div>
+</section>
+<div id="blindResult" role="status"></div>
+<button id="saveVotes" hidden>保存本机盲听记录（含曲名）</button>
+</section></div></details>
+<details class="panel" id="editExamples">
+<summary>调整报告中的乐句示例</summary>
+<p>如果自动选的片段不合适，可以回听同一首歌中的其他候选句。「就是这段」只改变逐首示例，整个歌单的统计保持不变。</p>
+<div class="toolbar"><select id="chooseSong" aria-label="选择曲目"></select>
+<select id="choosePhrase" aria-label="选择乐句"></select></div>
+<div id="candidate"></div>
+<div class="toolbar"><button id="anotherPhrase">我喜欢的是别处</button><button id="pinPhrase" class="action">就是这段</button><button id="autoPhrase">恢复自动选择</button></div>
+<div id="choiceState" role="status"></div>
+</details>
+<details class="panel" id="auditPanel">
+<summary>随机核听相似乐句</summary>
+<p>从不同歌曲配对中随机选最多 10 对。每对先听两句，再标记是否能听出共同点。若边界不对，单独标记。</p>
+<div class="toolbar"><button id="drawExamples">开始抽听</button><button id="saveAudit" hidden>保存核听记录（含曲名）</button></div>
+<p id="auditStats" role="status"></p>
+<div class="comparison" id="auditAudio"></div>
+<div id="auditVote" class="toolbar" hidden>
+<button data-result="相似">听得出共同点</button><button data-result="不相似">听不出</button><button data-result="句界错误">句界不对</button>
+</div>
+</details>
+</div>
 <article id="profileSheet" hidden></article>
 </section>
 <section id="report" hidden>
@@ -295,6 +395,7 @@ button.hear[aria-pressed=true]::before{content:"■"}
 </div>
 <small id="legend">上下点表示八度，横条表示实际时长。0 表示静音，? 表示未识别。点击数字回听。<span id="beatHint">竖虚线为估计拍点，拍数按 ¼ 拍取近似值。</span></small>
 <h2>值得回听的变化</h2><div id="moments"></div>
+<section id="chords" hidden><h2>伴奏和声估计</h2><p id="chordText" class="note"></p><button id="chordJump">回听伴奏</button></section>
 <details id="review">
 <summary>用参考谱复测</summary>
 <p>导入本地 JSON，按原录音的秒数填写起止时间和 MIDI 音高。合并延音线，按时间排列单声部音符。可用 from 和 to 限定复测区间。</p>
@@ -308,5 +409,5 @@ button.hear[aria-pressed=true]::before{content:"■"}
 </section>
 <footer>建议使用 WAV、MP3 或浏览器支持的其他音频，单个文件不超过 80 MB、10 分钟。<br>歌曲模式在本机运行 Spleeter。和声、混响和伴奏残留可能影响识别。简谱按实际时间排列，默认 1=C4，未推断拍号与小节。有效帧占比不代表准确率。</footer>
 </main>
-<script src="local/engine.js"></script><script src="src/pitch.js"></script><script src="src/score.js"></script><script src="src/rhythm.js"></script><script src="src/evaluate.js"></script><script src="src/separate.js"></script><script src="src/profile.js"></script><script src="src/playlist.js"></script><script src="src/app.js"></script><script src="src/profile-view.js"></script><script src="src/batch.js"></script><script src="src/mapping.js"></script>
+<script src="local/engine.js"></script><script src="src/pitch.js"></script><script src="src/score.js"></script><script src="src/rhythm.js"></script><script src="src/evaluate.js"></script><script src="src/separate.js"></script><script src="src/arrangement.js"></script><script src="src/profile.js"></script><script src="src/playlist.js"></script><script src="src/app.js"></script><script src="src/profile-view.js"></script><script src="src/batch.js"></script><script src="src/mapping.js"></script><script src="src/preferences.js"></script><script src="src/preference-panel.js"></script>
 </body></html>

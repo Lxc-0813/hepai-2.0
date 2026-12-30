@@ -16,11 +16,12 @@ function profilePlayback(root, rows, prepare) {
     active = null
   }
   player.onended = stop
+  document.addEventListener('hepai-stop',stop)
   root.onclick = async event=>{
     const button = event.target.closest('button[data-preview]')
     if (!button) return
     const pause = button===active
-    stop()
+    document.dispatchEvent(new Event('hepai-stop'))
     if (pause) return
     const current = request
     active = button
@@ -51,13 +52,17 @@ function profilePlayback(root, rows, prepare) {
     }
     try {
       if (rows) {
-        const wav = await prepare(rows[button.dataset.row].file,button.dataset)
+        const row = rows[button.dataset.row]
+        const wav = button.dataset.voice ?
+          new Blob([row.voices.get(Number(button.dataset.from))],{type:'audio/wav'}) :
+          await prepare(row.file,button.dataset)
         if (current!==request) return
         url = URL.createObjectURL(wav)
         player.src = url
       } else {
         player.src = document.getElementById(button.dataset.preview).dataset.src
       }
+      player.playbackRate=Number(document.getElementById('replayRate')?.value || 1)
       await player.play()
       follow()
     } catch (e) {
@@ -69,6 +74,7 @@ function profilePlayback(root, rows, prepare) {
   }
   return ()=>{
     stop()
+    document.removeEventListener('hepai-stop',stop)
     root.onclick = null
   }
 }
@@ -99,7 +105,7 @@ function phraseNotation(clip,relative) {
     const {symbol,octave} = numberLabel(n.pitch,base-60)
     const dots = '•'.repeat(Math.abs(octave))
     const value = n.end-n.start
-    const featured = i>=clip.focus && i<clip.focus+4
+    const featured = i>=clip.focus && i<clip.focus+(clip.focusLength ?? 4)
     const title = '第 '+(i+1)+' 音 · '+symbol+(octave?' '+(octave>0?'高':'低')+Math.abs(octave)+' 个八度':'')+
       ' · '+value.toFixed(2)+' 秒'+(n.beats!==undefined?' · 约 '+n.beats.toFixed(2)+' 拍':'')
     return '<span class="tone'+(featured?' featured':'')+'" data-start="'+(n.start-clip.start)+
@@ -110,6 +116,50 @@ function phraseNotation(clip,relative) {
   return {key,score:'<div class="notation" style="grid-template-columns:repeat('+clip.notes.length+',minmax(46px,1fr))">'+cells+'</div>'}
 }
 
+function phraseExample(row,clip,title,relative=false) {
+  if (!clip || clip.notes.length<2) return '没有可靠乐句'
+  const time = stamp(clip.start)+'–'+stamp(clip.end)
+  const key = 'clip-'+row.index+'-'+Math.round(clip.start*1000)+'-'+Math.round(clip.end*1000)
+  const sheet = clip.chords ? {key:'和弦',score:'<div class="notation" style="grid-template-columns:repeat('+
+    clip.notes.length+',minmax(52px,1fr))">'+clip.notes.map(c=>
+    '<span class="tone" data-start="'+(c.start-clip.start)+'" data-end="'+(c.end-clip.start)+
+    '"><b>'+c.name+'</b><small>'+(c.degree||'')+' '+(c.end-c.start).toFixed(1)+'s</small></span>').join('')+'</div>'} :
+    phraseNotation(clip,relative)
+  const voice = !clip.chords && row.voices?.has(clip.start) ?
+    '<button class="hear" data-voice="1" data-preview="'+key+'-voice" data-row="'+row.index+
+    '" data-from="'+clip.start+'" data-to="'+clip.end+'" aria-pressed="false" aria-label="只听人声 '+title+
+    ' '+time+'">人声</button>' : ''
+  return '<div class="excerpt"><div class="phraseHead"><button class="hear" data-preview="'+key+
+    '" data-row="'+row.index+'" data-from="'+clip.start+'" data-to="'+clip.end+
+    '" aria-pressed="false" aria-label="试听 '+title+' '+time+'"><span>'+title+'</span><time>'+time+
+    '</time></button>'+voice+'<small>'+(clip.chords ? '' : '1 = ')+sheet.key+'</small></div>'+sheet.score+'</div>'
+}
+
+function bandReport(p,name,pct) {
+  const rows=p.valid.filter(r=>r.track.band)
+  if (!rows.length) return ''
+  const bands=rows.map(r=>r.track.band)
+  const reliable=bands.filter(b=>b.motion)
+  const example=rows.filter(r=>r.track.band.clip.length).sort((a,b)=>b.track.band.coverage-a.track.band.coverage)[0]
+  const accents=bands.filter(b=>b.accents)
+  const rates=bands.map(b=>b.pulseRate).filter(Number.isFinite)
+  const energies=bands.map(b=>b.energy).filter(Number.isFinite)
+  let clip=''
+  if (example) {
+    const band=example.track.band, notes=band.clip
+    clip='<div><h3>和弦切换示例</h3><p>'+name(example)+' · '+(band.key?.name ?? '调性待确认')+
+      ' · 和弦候选覆盖 '+pct(band.coverage)+'</p>'+
+      phraseExample(example,{start:notes[0].start,end:notes.at(-1).end,notes,chords:true},'回听原曲')+'</div>'
+  }
+  return '<section class="piece"><h2><em>03</em>伴奏与和声</h2><div class="movement"><div><h3>'+
+    reliable.length+' / '+rows.length+' 首可估计和声变化</h3><p>'+
+    (reliable.length ? '在相邻且可辨的半秒窗口中，平均有 '+pct(reliable.reduce((s,b)=>s+b.motion[0],0)/reliable.length)+' 的根音没有变化。' : '可靠连续和弦不足，暂不推断走向。')+
+    (rates.length ? '伴奏瞬态密度中位数为每秒 '+profileMedian(rates).toFixed(1)+' 次。' : '')+
+    (accents.length ? '在 '+accents.length+' 首有足够拍点的歌中，平均 '+pct(accents.reduce((s,b)=>s+b.accents[0],0)/accents.length)+' 的瞬态强度落在拍点附近。' : '')+
+    (energies.length ? '末段相对首段的能量变化中位数为 '+profileMedian(energies).toFixed(1)+' dB。' : '')+
+    '</p></div>'+clip+'</div><p class="subtle">仅估计大、小三和弦。转调、复杂和弦和人声残留可能影响判断。伴奏瞬态也可能来自乐器起音，不能直接当作鼓点。</p></section>'
+}
+
 let stopPreview = ()=>{}
 function renderProfile(root,p,mix) {
   stopPreview()
@@ -118,23 +168,14 @@ function renderProfile(root,p,mix) {
   const pct = x=>(x*100).toFixed(1)+'%'
   const seconds = x=>x.toFixed(2)+' 秒'
   const count = p.valid.length
-  const excluded = p.rows.filter(r=>!r.track || r.track.reason)
+  const excluded = p.rows.filter(r=>!r.track || r.track.reason || r.omitted)
   const skipped = excluded.length ? '<details class="omitted"><summary>未计入的 '+excluded.length+' 个文件</summary>'+
-    excluded.map(r=>'<p>'+escape(r.name)+' · '+escape(r.error || r.skipped || r.track.reason)+'</p>').join('')+'</details>' : ''
+    excluded.map(r=>'<p>'+escape(r.name)+' · '+escape(r.error || r.skipped || r.track.reason || '手动排除')+'</p>').join('')+'</details>' : ''
   if (!count) {
     root.innerHTML = '<section class="piece"><h2>还没有足够的旋律数据</h2><p>请检查文件或选择人声更清楚、连续音符更多的录音。</p>'+skipped+'</section>'
     return
   }
-  function replay(row,clip,title,relative=false) {
-    if (!clip || clip.notes.length<2) return '没有可靠乐句'
-    const time = stamp(clip.start)+'–'+stamp(clip.end)
-    const key = 'clip-'+row.index+'-'+Math.round(clip.start*1000)+'-'+Math.round(clip.end*1000)
-    const sheet = phraseNotation(clip,relative)
-    return '<div class="excerpt"><div class="phraseHead"><button class="hear" data-preview="'+key+
-      '" data-row="'+row.index+'" data-from="'+clip.start+'" data-to="'+clip.end+
-      '" aria-pressed="false" aria-label="试听 '+name(row)+' '+time+'"><span>'+title+'</span><time>'+time+
-      '</time></button><small>1 = '+sheet.key+'</small></div>'+sheet.score+'</div>'
-  }
+  const replay=phraseExample
   const small = p.meanBins[0]+p.meanBins[1]
   const majority = p.smallCount>count/2
   const heading = count<3 ? '这组录音的旋律特征' :
@@ -181,13 +222,14 @@ function renderProfile(root,p,mix) {
   const detail = p.valid.map(row=>{
     const t = row.track, small = t.bins[0]+t.bins[1]
     const found = picked.get(row)
-    const clip = found?.clip || t.holds[0] || t.phrases[0] || t.example
-    const label = found?.label || (t.holds.length ? '短接长' : '乐句')
+    const clip = row.choice || found?.clip || t.holds[0] || t.phrases[0] || t.example
+    const label = row.choice ? '我的选择' : found?.label || (t.holds.length ? '短接长' : '乐句')
     return '<tr><th scope="row">'+name(row)+'</th><td>'+pct(small)+'</td><td>'+seconds(t.spacing)+'</td><td>'+t.holds.length+
       '</td><td>'+(t.bpm ?? '—')+'</td><td>'+pct(t.covered/t.duration)+'</td><td>'+replay(row,clip,label)+'</td></tr>'
   }).join('')
   root.innerHTML = '<section class="cover"><div class="kicker">合拍　 /　我的听歌偏好</div><h1>'+heading+'</h1><p>'+intro+
     '</p><div class="stats">'+[['计入歌曲',count+' / '+p.rows.length+' 首'],['音频总时长',clock(Math.round(p.duration))],['相邻音程',p.pairs.toLocaleString('zh-CN')+' 组']].map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')+'</div></section>'+
+    '<label class="rateLine">下次回听速度 <select id="replayRate"><option value="1">原速</option><option value=".8">0.8 ×</option><option value=".65">0.65 ×</option></select></label>'+
     '<section class="piece"><h2><em>01</em>旋律习惯</h2><div class="movement"><div><strong class="big">'+pct(small)+'</strong><h3>保持同音，或移动一两个半音</h3><p>'+
     (count>1 ? name(p.smooth)+' 里这个比例最高，达到 '+pct(p.smooth.track.bins[0]+p.smooth.track.bins[1])+'。'+
     (p.leaps.track.bins[3] ? name(p.leaps)+' 里跨度至少 5 个半音的比例最高，约 '+pct(p.leaps.track.bins[3])+'。多声部可能放大这个数字。' : '') : '只比较同一段连续发声里的相邻音。')+
@@ -196,7 +238,8 @@ function renderProfile(root,p,mix) {
     '<h3>连续发声时，两次起音的典型间隔</h3><p>单个音的典型时长约 '+seconds(p.length)+'。这两项先取每首歌的中位数，再取整组中位数。</p></div>'+hold+
     '</div><p class="subtle">可估速片段占总时长的 '+pct(p.tempoCoverage)+'。'+p.tempoCount+' 首达到下面的速度展示条件。'+
     (p.tempoCoverage<.5?'可用拍点较少，暂不推断整体快慢偏好。':'速度可能存在倍速或半速误差。')+'</p>'+suggestion+'</section>'+
-    '<section class="piece"><h2><em>03</em>逐首听一听</h2><p class="subtle" id="clipInfo">按识别出的句首到句尾回听，再点一次停止。这里统一按 1 = C4 记谱。</p>'+
+    bandReport(p,name,pct)+
+    '<section class="piece"><h2><em>'+(mix?'04':'03')+'</em>逐首听一听</h2><p class="subtle" id="clipInfo">按识别出的句首到句尾回听，再点一次停止。这里统一按 1 = C4 记谱。</p>'+
     '<div class="tableWrap"><table><thead><tr><th>歌曲</th><th>同音或小步</th><th>起音间隔</th><th>短接长</th><th>BPM</th><th>估速覆盖</th><th>片段</th></tr></thead><tbody>'+detail+'</tbody></table></div>'+skipped+'</section>'+
     '<div class="method"><b>如何读这份报告</b><p>使用'+(mix?'分离后的人声':'清唱或独奏音轨')+'，每首歌等权。只描述这次选择的歌曲，未使用播放次数、听歌历史或其他听众数据。'+
     '短句相似不能证明歌曲有关联。合唱、伴奏残留和颤音可能引起八度或分音误差。</p>'+
@@ -235,16 +278,19 @@ async function exportProfile(withAudio,list) {
           const reader = new FileReader()
           reader.onload = ()=>resolve(reader.result)
           reader.onerror = ()=>reject(reader.error)
-          reader.readAsDataURL(excerptWav(decoded,clip))
+          reader.readAsDataURL(clip.voice ? new Blob([list.rows[index].voices.get(Number(clip.from))],
+            {type:'audio/wav'}) : excerptWav(decoded,clip))
         })
         sheet.append(sound)
       }
     }
   } else {
+    sheet.querySelector('.rateLine').remove()
     sheet.querySelector('#clipInfo').textContent = '简谱按 1 = C4 标注。乐句起止时间对应原始文件，此报告不含音频。'
     const hint = sheet.querySelector('.comparison p')
     if (hint) hint.textContent = '两段乐句各以首音记作 1，按列对照相同位置的音。'
     for (const button of buttons) {
+      if (button.dataset.voice) {button.remove();continue}
       const text = document.createElement('span')
       text.className = 'hear'
       text.append(...button.childNodes)

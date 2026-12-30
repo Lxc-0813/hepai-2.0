@@ -37,7 +37,7 @@ function parsePlaylist(input) {
     const t = obj ?? {}
     const artists = t.artist ?? t.artist_names ?? t.artists ?? t.ar ?? t['歌手'] ?? t['艺术家']
     const album = t.album ?? t.al ?? t.album_name ?? t['专辑']
-    const id = clean(t.id ?? t.songId ?? t.netease_song_id ?? t.song_id ?? t['歌曲id'] ?? t['歌曲ID'] ?? t['网易云歌曲ID'])
+    const id = clean(t.id ?? t.songId ?? t.songid ?? t.netease_song_id ?? t.song_id ?? t['歌曲id'] ?? t['歌曲ID'] ?? t['网易云歌曲ID'] ?? t['网易云歌曲id'])
     const title = clean(t.title ?? t.name ?? t.song_name ?? t['歌名'] ?? t['歌曲名'] ?? t['歌曲名称'])
     return {id,title,artist:Array.isArray(artists) ? artists.map(a=>clean(a?.name ?? a)).join(' / ') : clean(artists),
       album:clean(album?.name ?? album),version:clean(t.version ?? t['版本']),
@@ -69,13 +69,23 @@ function fileCandidates(rows,files) {
     if (!index.has(key)) index.set(key,[])
     index.get(key).push(i)
   })
-  return rows.map(r=>{
+  const choices=rows.map(r=>{
     const names = r.title ? [r.title] : []
     if (r.artist && r.title) names.unshift(r.artist+' - '+r.title,r.title+' - '+r.artist)
     if (r.id) names.unshift(r.id)
     const found = new Set(names.flatMap(n=>index.get(normalize(n)) || []))
     return {file:found.size===1 ? [...found][0] : -1, ambiguous:found.size>1}
   })
+  // The opposite ambiguity also matters: one title-only file can fit
+  // several editions. Leave them unassigned until someone checks the audio.
+  const owners=new Map()
+  for (const [i,choice] of choices.entries()) {
+    if (choice.file<0) continue
+    const song=rows[i]
+    if (!owners.has(choice.file)) owners.set(choice.file,new Set())
+    owners.get(choice.file).add(song.id || JSON.stringify([song.title,song.artist,song.version,song.album]))
+  }
+  return choices.map(c=>c.file>=0 && owners.get(c.file).size>1 ? {file:-1,ambiguous:true} : c)
 }
 
 function playlistMetrics(manifest,rows) {

@@ -45,6 +45,8 @@ function clearTrack() {
     field(key).replaceChildren()
   for (const plot of [canvas,overview]) plot.getContext('2d').clearRect(0, 0, plot.width, plot.height)
   field('jump').onclick = null
+  field('chordJump').onclick = null
+  field('chordText').textContent = ''
   document.body.classList.remove('busy')
   start.hidden = false
   file.value = ''
@@ -60,20 +62,34 @@ function stage(message, amount) {
   field('progress').value = amount
 }
 
-async function processAudio({data:{channels, assets, pulses, summaryOnly}}) {
+async function processAudio({data:{channels, assets, pulses, band, summaryOnly}}) {
   try {
     if (assets) {
       const predict = await createSeparator(assets)
       const {voice, backing} = await separate(channels, predict, progress => self.postMessage({progress}))
       const vocals = pcmWav(voice), accompaniment = summaryOnly ? null : pcmWav(backing)
-      self.postMessage({vocals,accompaniment,pulses:backingPulses(backing)},accompaniment ? [vocals,accompaniment] : [vocals])
+      const hits = backingPulses(backing)
+      self.postMessage({vocals,accompaniment,pulses:hits,band:arrangement(backing,hits)},accompaniment ? [vocals,accompaniment] : [vocals])
     } else {
       const result = analyzePitch(channels[0], progress => self.postMessage({progress}), pulses !== undefined)
       const events = transcribe(result, notes=>estimateRhythm(notes,result.duration,pulses))
       result.rhythm = estimateRhythm(events, result.duration, pulses)
+      if (band) result.band = {...band,accents:beatAccents(pulses,result.rhythm)}
       delete result.levels
-      if (summaryOnly) self.postMessage({track:profileTrack({...result,events})})
-      else self.postMessage({result,events},[result.freq.buffer,result.quiet.buffer])
+      if (summaryOnly) {
+        const track=profileTrack({...result,events})
+        // Keep only eligible, already bounded vocal excerpts. Never put
+        // audio in the statistics object that is used for comparison.
+        const voices=new Map()
+        if (band && !track.reason) {
+          for (const clip of [track.example,...track.phrases,...track.holds]) {
+            if (!clip || clip.notes.length<2 || voices.has(clip.start)) continue
+            const data=channels[0].subarray(Math.round(clip.start*12000),Math.round(clip.end*12000))
+            voices.set(clip.start,pcmWav(data,12000))
+          }
+        }
+        self.postMessage({track,voices},Array.from(voices.values()))
+      } else self.postMessage({result,events},[result.freq.buffer,result.quiet.buffer])
     }
   } catch (error) {
     self.postMessage({error:String(error)})
@@ -82,13 +98,14 @@ async function processAudio({data:{channels, assets, pulses, summaryOnly}}) {
 
 function audioWorker() {
   const code = [createSeparator, separate, pcmWav, analyzePitch, articulate, transcribe,
-    backingPulses, estimateRhythm, profileMedian, segmentPhrases, profileTrack, processAudio]
+    backingPulses, estimateRhythm, arrangement, beatAccents,
+    profileMedian, segmentPhrases, profileTrack, processAudio]
     .map(fn => fn.toString()).join('\n') + '\nself.onmessage=processAudio'
   const url = URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
   try { return new Worker(url) } finally { URL.revokeObjectURL(url) }
 }
 
-function run(channels, mix, current, pulses) {
+function run(channels, mix, current, pulses, band) {
   worker = audioWorker()
   const workerFail = error => {
     if (current !== token) return
@@ -116,7 +133,7 @@ function run(channels, mix, current, pulses) {
         tracks.backing = URL.createObjectURL(new Blob([data.accompaniment],{type:'audio/wav'}))
         // Only the separated voice is resampled for pitch and numbered notation.
         const decoded = await new OfflineAudioContext(1,1,12000).decodeAudioData(data.vocals)
-        if (current === token) run([decoded.getChannelData(0).slice()], false, current, data.pulses)
+        if (current === token) run([decoded.getChannelData(0).slice()], false, current, data.pulses, data.band)
       } catch (error) { workerFail(error) }
       return
     }
@@ -125,7 +142,7 @@ function run(channels, mix, current, pulses) {
     selectTrack('mix')
     display()
   }
-  worker.postMessage({channels,pulses,assets:mix ? window.models : null},channels.map(c => c.buffer))
+  worker.postMessage({channels,pulses,band,assets:mix ? window.models : null},channels.map(c => c.buffer))
 }
 
 async function decodeChannels(bytes, mix) {
@@ -181,6 +198,19 @@ function display() {
   field('coverage').textContent = (coverage * 100).toFixed(1) + '%'
   field('range').textContent = low ? Math.round(low) + '–' + Math.round(high) + ' Hz' : '未识别'
   field('beatHint').hidden = !report.rhythm.segments.length
+  const band = report.band
+  field('chords').hidden = !band
+  if (band) {
+    const where = band.clip.map(c=>c.name+(c.degree?' ('+c.degree+')':'')).join(' → ')
+    field('chordText').textContent = '三和弦候选覆盖 '+(100*band.coverage).toFixed(1)+'%。'+
+      (band.key ? '估计调性 '+band.key.name+'。' : '调性待确认。')+
+      (where || '没有足够连续的和弦可供对照。')
+    field('chordJump').hidden = !band.clip.length
+    field('chordJump').onclick = ()=>{
+      selectTrack('backing')
+      seek(band.clip[0].start)
+    }
+  }
   for (const {change, time} of highlights) {
     const button = document.createElement('button')
     button.textContent = clock(time) + (change > 0 ? '　↗ 升高约 ' : '　↘ 降低约 ') +

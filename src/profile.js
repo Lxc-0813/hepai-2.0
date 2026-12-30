@@ -33,7 +33,7 @@ function segmentPhrases(events) {
   return phrases
 }
 
-function profileTrack({duration,coverage,rhythm,events}) {
+function profileTrack({duration,coverage,rhythm,events,band}) {
   const lengths = [], spacing = [], bins = [0,0,0,0], phrases = [], holds = []
   const runs = segmentPhrases(events)
   let example = null
@@ -78,7 +78,10 @@ function profileTrack({duration,coverage,rhythm,events}) {
     }
   }
   const reason = coverage < .15 ? '稳定音高不足 15%' : pairs < 12 ? '连续音程不足 12 组' : ''
-  return {duration, coverage, covered, bpm, pairs, reason, count:lengths.length,
+  const timing = [0,0,0,0]
+  for (const s of spacing) timing[s<.2 ? 0 : s<.3 ? 1 : s<.5 ? 2 : 3]++
+  return {duration, coverage, covered, bpm, pairs, reason, count:lengths.length,band,
+    timing:timing.map(v=>v/(pairs||1)),
     bins:bins.map(n=>n/(pairs||1)), spacing:profileMedian(spacing), length:profileMedian(lengths),
     holds, phrases, example, phraseCount:runs.filter(r=>r.length>=4).length}
 }
@@ -88,22 +91,54 @@ function phraseDistance(x,y) {
   return Math.max(distance(x.fractions,y.fractions),distance(x.onsets,y.onsets))
 }
 
+function groupPhrases(valid) {
+  const groups=new Map()
+  for(const row of valid) {
+    for(const phrase of row.track.phrases) {
+      const key=phrase.steps.join(',')
+      if(!groups.has(key)) groups.set(key,new Map())
+      const members=groups.get(key)
+      if(!members.has(row)) members.set(row,[])
+      members.get(row).push(phrase)
+    }
+  }
+  return groups
+}
+
+// Keep at most one match per pair of recordings before sampling. Repeated
+// choruses within a track cannot fill the whole listening test.
+function samplePhrasePairs(valid,random=Math.random) {
+  const unique = new Map()
+  for(const group of groupPhrases(valid).values()) {
+    const rows=Array.from(group.keys())
+    for(let i=0;i<rows.length;i++) for(let j=i+1;j<rows.length;j++) {
+      const a=rows[i], b=rows[j], key=a.index+'-'+b.index
+      for(const left of group.get(a)) for(const right of group.get(b)) {
+        const distance=phraseDistance(left,right)
+        if (distance>.18 || distance>=(unique.get(key)?.distance ?? Infinity)) continue
+        unique.set(key,{distance,examples:[{row:a,clip:left},{row:b,clip:right}]})
+      }
+    }
+  }
+  const remaining=Array.from(unique.values()), result=[], used=new Set()
+  while (result.length<10 && remaining.length) {
+    const fresh=remaining.filter(pair=>pair.examples.every(x=>!used.has(x.clip)))
+    const options=fresh.length ? fresh : remaining
+    const pair=options[Math.floor(random()*options.length)]
+    for (const x of pair.examples) used.add(x.clip)
+    result.push(pair)
+    remaining.splice(remaining.indexOf(pair),1)
+  }
+  return result
+}
+
 function listeningProfile(rows) {
-  const valid = rows.filter(r=>r.track && !r.track.reason)
+  const valid = rows.filter(r=>r.track && !r.track.reason && !r.omitted)
   const sum = f => valid.reduce((v,r)=>v+f(r.track),0)
   const duration = sum(t=>t.duration)
   const meanBins = [0,1,2,3].map(i=>sum(t=>t.bins[i])/(valid.length||1))
   const small = t => t.bins[0]+t.bins[1]
-  const groups = new Map()
-  for (const row of valid) {
-    for (const p of row.track.phrases) {
-      const key = p.steps.join(',')
-      if (!groups.has(key)) groups.set(key,new Map())
-      const group = groups.get(key)
-      if (!group.has(row)) group.set(row,[])
-      group.get(row).push(p)
-    }
-  }
+  const groups = groupPhrases(valid)
   // Require every counted track to match the same complete reference
   // phrase, including the release of its last note.
   let motif = null
@@ -142,4 +177,4 @@ function listeningProfile(rows) {
     smooth:by(small)[0], leaps:by(t=>t.bins[3])[0], longest:byHolds[0]}
 }
 
-if (typeof module !== 'undefined') module.exports = {profileTrack,listeningProfile,segmentPhrases}
+if (typeof module !== 'undefined') module.exports = {profileTrack,listeningProfile,segmentPhrases,samplePhrasePairs}

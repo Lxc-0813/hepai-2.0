@@ -1,6 +1,6 @@
 'use strict'
 let playlist
-function batchStep(channels,mix,pulses,signal,update) {
+function batchStep(channels,mix,pulses,signal,update,band) {
   return new Promise((resolve,reject)=>{
     signal.throwIfAborted()
     const job = audioWorker()
@@ -19,7 +19,7 @@ function batchStep(channels,mix,pulses,signal,update) {
       resolve(data)
     }
     try {
-      job.postMessage({channels,assets:mix ? window.models : null,pulses,summaryOnly:true},
+      job.postMessage({channels,assets:mix ? window.models : null,pulses,band,summaryOnly:true},
         channels.map(c=>c.buffer))
     } catch {fail()}
   })
@@ -44,21 +44,24 @@ async function analyzeFile(row,list,update) {
   try { channels = await decodeChannels(bytes,mix) }
   catch (e) {throw Error(e instanceof RangeError ? e.message : '音频无法解码')}
   signal.throwIfAborted()
-  let pulses
+  let pulses,band
   if (mix) {
     update('正在分离人声',.05)
     const separated = await batchStep(channels,true,null,signal,v=>update('正在分离人声',.05+v*.75))
     signal.throwIfAborted()
     pulses = separated.pulses
+    band = separated.band
     channels = await decodeChannels(separated.vocals,false)
   }
   const base = mix ? .8 : .05
   update('正在提取旋律',base)
-  const result = await batchStep(channels,false,pulses,signal,v=>update('正在提取旋律',base+v*(1-base)))
+  const result = await batchStep(channels,false,pulses,signal,v=>update('正在提取旋律',base+v*(1-base)),band)
   row.track = result.track
+  row.voices = result.voices
 }
 
 async function processPlaylist(list) {
+  clearPreferences()
   const {signal} = list.controller
   const pending = list.rows.filter(r=>!r.track && !r.skipped)
   const progress = field('batchProgress')
@@ -95,6 +98,7 @@ async function processPlaylist(list) {
   field('saveActions').hidden = !result.valid.length
   field('profileSheet').hidden = false
   renderProfile(field('profileSheet'),result,list.mix)
+  if (result.valid.length) showPreferences(list,result)
 }
 
 function loadPlaylist(files) {
@@ -120,6 +124,7 @@ function startPlaylist(rows,manifest) {
 }
 field('leaveBatch').onclick = ()=>{
   playlist.controller.abort()
+  clearPreferences()
   stopPreview()
   stopPreview = ()=>{}
   playlist = null
