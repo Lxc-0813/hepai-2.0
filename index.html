@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'; worker-src blob:; media-src blob:; img-src data:">
+<title>合拍 2.0 · 个人旋律分析</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{--green:#164738;--muted:#516b61;--paper:#f7f7ef;--accent:#ec673d}
+body{margin:0;background:var(--paper);color:var(--green);font:16px/1.65 "PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1030px;margin:auto;padding:0 5vw 48px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{padding:23px 0;border-bottom:1px solid #d7dfd2;font-size:14px}
+.brand{display:flex;align-items:center;font-size:24px;font-weight:800;gap:9px}
+small,.note,footer{color:var(--muted);font-size:14px}
+.brand small{font:600 13px monospace;align-self:flex-end;margin-bottom:6px}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.3;margin:38px 0 10px;letter-spacing:-.04em}
+h2{font-size:20px;margin:0;overflow-wrap:anywhere}
+p{margin:6px 0 16px}button{font:inherit;font-size:15px;cursor:pointer;color:var(--green);padding:9px 17px;border:1px solid #bbcebf;background:transparent;border-radius:28px}
+button:hover,button:focus-visible{background:#dfeddf}button:focus-visible{outline:3px solid var(--accent)}
+#start{position:relative;isolation:isolate;background:var(--green);border-radius:26px;overflow:hidden;margin:32px 0 20px;padding:56px 5%;color:#fbfff4}
+#start h2{font-size:26px}#start p{max-width:54%;color:#deebdf;font-size:15px}
+#choose{background:#ffd09e;color:#183a2c;font-weight:650;border:0;padding:12px 26px;margin-top:12px}
+#choose:hover{background:#ffe3bf}
+#art{position:absolute;right:-6%;top:50%;transform:translateY(-50%);width:49%;z-index:-1}
+#start.over{outline:4px dashed var(--accent);outline-offset:5px}
+#status{font-weight:600;color:#944023}
+#report{border:1px solid #d3dcd1;background:white;border-radius:24px;padding:24px;margin-top:26px}
+#stats{display:flex;gap:5%;margin:24px 0;flex-wrap:wrap}
+#stats strong{display:block;font-size:clamp(18px,3vw,26px);font-variant-numeric:tabular-nums}
+#chart{position:relative;margin:12px 0;background:#f2f7f0;border-radius:14px;overflow:hidden}
+canvas{display:block;width:100%;height:210px;cursor:crosshair}
+#marker{position:absolute;top:0;height:100%;border-left:2px solid var(--accent);pointer-events:none}
+audio{width:100%;display:block;margin:12px 0 22px}
+#moments{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}
+footer{border-top:1px solid #d7dfd2;margin-top:34px;padding-top:18px}
+@media(max-width:620px){#start{padding:30px 7% 120px}#start p{max-width:100%}#art{width:70%;top:109%}header{font-size:12px}.brand{font-size:20px}#report{padding:15px}#stats{gap:12px 22px}#clear{flex-shrink:0}h1{margin-top:26px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><path d="M3 12v6m7-12v18m7-21v24m7-19v14m7-10v6" stroke="#164738" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="8" r="3.7" fill="#ef6c42"/></svg>合拍<small>2.0</small></div>歌单零交集，旋律也合拍。</header>
+<h1>听见旋律的起伏</h1>
+<p class="note">个人音频分析　/　音频只在本机处理，不会上传。</p>
+<input type="file" id="file" accept="audio/*,.wav,.flac,.mp3,.m4a,.ogg" hidden>
+<section id="start">
+<svg id="art" viewBox="0 0 440 440" aria-hidden="true">
+<circle cx="220" cy="220" r="206" fill="#0d3127"/>
+<g fill="none" stroke="#54806b" stroke-width="1.2" id="rings"></g>
+<circle cx="220" cy="220" r="83" fill="#ffab73"/><circle cx="220" cy="220" r="70" fill="none" stroke="#d9663e"/>
+<path d="M160 224 Q188 160 212 218 T281 210" fill="none" stroke="#fff3d3" stroke-width="5"/>
+<circle cx="220" cy="220" r="10" fill="#173c30"/></svg>
+<h2>从一段声音开始</h2>
+<p>拖入一首歌、一段哼唱或独奏。建议先用清晰的单声部录音，看看哪些地方唱高了，又落了下来。</p>
+<button id="choose">选择本地音频　↗</button>
+</section>
+<div id="status" role="status" aria-live="polite"></div>
+<section id="report" hidden>
+<div class="row"><h2 id="name"></h2><button id="clear">清空</button></div>
+<div id="result" hidden>
+<div id="stats">
+<div><small>文件时长</small><strong id="duration"></strong></div>
+<div><small>有效帧占比</small><strong id="coverage"></strong></div>
+<div><small>主要音域（中间 80%）</small><strong id="range"></strong></div>
+</div>
+<div class="row"><h2>音高轨迹</h2><small>点击曲线回听</small></div>
+<div id="chart"><canvas aria-label="音高随时间变化，空白处为未识别。可用下方播放器选择回听位置。"></canvas><div id="marker"></div></div>
+<audio controls preload="metadata"></audio>
+<h2>值得回听的变化</h2><div id="moments"></div>
+</div>
+</section>
+<footer>建议使用 WAV、MP3 或浏览器支持的其他音频，单个文件不超过 80 MB、10 分钟。<br>本版估计约 75–1000 Hz 的单声部音高。混音中的伴奏可能盖过人声，空白处表示缺少稳定结果。有效帧占比不代表准确率。</footer>
+</main>
+<script src="src/pitch.js"></script><script src="src/app.js"></script>
+</body></html>

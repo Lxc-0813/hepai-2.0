@@ -24,3 +24,6 @@ reports/
 *.m3u*
 *.sqlite*
 *.log
+
+output/
+.playwright-cli/
