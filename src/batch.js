@@ -1,0 +1,145 @@
+'use strict'
+let playlist
+function batchStep(channels,mix,pulses,signal,update) {
+  return new Promise((resolve,reject)=>{
+    signal.throwIfAborted()
+    const job = audioWorker()
+    const close = () => {
+      signal.removeEventListener('abort',stop)
+      job.terminate()
+    }
+    const stop = () => {close(); reject(signal.reason)}
+    const fail = () => {close(); reject(Error(mix ? '人声分离失败' : '旋律分析失败'))}
+    signal.addEventListener('abort',stop,{once:true})
+    job.onerror = fail
+    job.onmessage = ({data})=>{
+      if (data.error) return fail()
+      if (data.progress !== undefined) return update(data.progress)
+      close()
+      resolve(data)
+    }
+    try {
+      job.postMessage({channels,assets:mix ? window.models : null,pulses,summaryOnly:true},
+        channels.map(c=>c.buffer))
+    } catch {fail()}
+  })
+}
+
+async function analyzeFile(row,list,update) {
+  const {mix,controller:{signal}} = list
+  if (row.file.size > 80e6) throw Error('文件超过 80 MB')
+  update('正在解码',0)
+  const bytes = await row.file.arrayBuffer()
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
+  signal.throwIfAborted()
+  const key = Array.from(hash).join('.')
+  const prior = list.rows.find(r=>r.track && r.key===key)
+  if (prior) {
+    row.skipped = '与第 '+(prior.index+1)+' 首文件内容相同'
+    return
+  }
+  row.key = key
+  let channels
+  try { channels = await decodeChannels(bytes,mix) }
+  catch (e) {throw Error(e instanceof RangeError ? e.message : '音频无法解码')}
+  signal.throwIfAborted()
+  let pulses
+  if (mix) {
+    update('正在分离人声',.05)
+    const separated = await batchStep(channels,true,null,signal,v=>update('正在分离人声',.05+v*.75))
+    signal.throwIfAborted()
+    pulses = separated.pulses
+    channels = await decodeChannels(separated.vocals,false)
+  }
+  const base = mix ? .8 : .05
+  update('正在提取旋律',base)
+  const result = await batchStep(channels,false,pulses,signal,v=>update('正在提取旋律',base+v*(1-base)))
+  row.track = result.track
+}
+
+async function processPlaylist(list) {
+  const {signal} = list.controller
+  const pending = list.rows.filter(r=>!r.track && !r.skipped)
+  const progress = field('batchProgress')
+  field('batchStatus').hidden = progress.hidden = false
+  field('saveActions').hidden = field('retryBatch').hidden = field('profileSheet').hidden = true
+  field('leaveBatch').textContent = '取消分析'
+  for (const [i,row] of pending.entries()) {
+    row.error = ''
+    try {
+      await analyzeFile(row,list,(stage,fraction)=>{
+        if (signal.aborted) return
+        field('batchStatus').textContent = (i+1)+' / '+pending.length+'　'+stage+' · '+row.name
+        progress.value = (i+fraction)/pending.length
+      })
+    } catch (e) {
+      if (signal.aborted) return
+      row.error = e.message
+    }
+    if (signal.aborted) return
+    const li = field('queue').children[row.index]
+    li.textContent = row.name+'　'+(row.error || row.skipped || row.track.reason || '已完成')
+    if (i+1<pending.length) {
+      const queue = field('queue')
+      queue.scrollTop = queue.children[pending[i+1].index].offsetTop - queue.offsetTop
+    }
+  }
+  const result = listeningProfile(list.rows)
+  field('queueBox').open = !result.valid.length
+  field('batchStatus').hidden = progress.hidden = true
+  field('leaveBatch').textContent = '重新选择'
+  field('retryBatch').hidden = !list.rows.some(r=>r.error)
+  field('saveActions').hidden = !result.valid.length
+  field('profileSheet').hidden = false
+  renderProfile(field('profileSheet'),result,list.mix)
+}
+
+function loadPlaylist(files) {
+  const rows = Array.from(files,(file,index)=>({index,name:file.name,file}))
+  if (!rows.length) return
+  clearTrack()
+  const mix = document.querySelector('[name=mode]:checked').value==='mix'
+  if (mix && !window.models) return fail('请使用带人声分离模型的离线版。')
+  playlist = {rows,mix,controller:new AbortController()}
+  document.body.classList.add('busy')
+  start.hidden = true
+  field('batch').hidden = false
+  field('queueBox').open = true
+  field('queue').replaceChildren(...rows.map(row=>{
+    const li = document.createElement('li')
+    li.textContent = row.name+'　等待分析'
+    return li
+  }))
+  processPlaylist(playlist)
+}
+field('leaveBatch').onclick = ()=>{
+  playlist.controller.abort()
+  stopPreview()
+  stopPreview = ()=>{}
+  playlist = null
+  field('profileSheet').replaceChildren()
+  field('queue').replaceChildren()
+  field('batch').hidden = true
+  clearTrack()
+}
+field('retryBatch').onclick = ()=>{stopPreview();processPlaylist(playlist)}
+field('chooseMany').onclick = ()=>field('many').click()
+field('many').onchange = ()=>{
+  loadPlaylist(field('many').files)
+  field('many').value = ''
+}
+for (const id of ['saveReport','saveClips']) {
+  field(id).onclick = async ()=>{
+    const current = playlist
+    const actions = [field('saveClips'),field('saveReport'),field('retryBatch')]
+    for (const action of actions) action.disabled = true
+    field('batchStatus').hidden = false
+    try {
+      await exportProfile(id==='saveClips',current)
+    } catch (e) {
+      if (playlist===current) field('batchStatus').textContent = '报告保存失败，请检查原文件是否仍可用，或选择不含试听的版本。'
+    } finally {
+      for (const action of actions) action.disabled = false
+    }
+  }
+}

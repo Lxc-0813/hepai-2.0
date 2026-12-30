@@ -2,7 +2,7 @@
 const field = id => document.getElementById(id)
 const canvas = document.querySelector('#chart canvas')
 const overview = document.querySelector('#overview canvas')
-const audio = document.querySelector('audio')
+const audio = document.querySelector('#report audio')
 const file = field('file')
 const start = field('start')
 let token = 0, worker, report, tracks = {}, pages = [], pageIndex = -1, events = []
@@ -34,8 +34,14 @@ function clearTrack() {
   pages = []; events = []; pageIndex = -1
   switching = false
   field('key').value = '0'
+  field('review').open = false
+  field('reference').value = ''
+  field('compare').disabled = false
+  field('issues').hidden = true
+  field('issue').replaceChildren()
+  field('metrics').replaceChildren()
   field('report').hidden = field('result').hidden = true
-  for (const key of ['duration','coverage','range','score','moments','name','status','interval'])
+  for (const key of ['duration','coverage','range','tempo','timing','score','moments','name','status','interval'])
     field(key).replaceChildren()
   for (const plot of [canvas,overview]) plot.getContext('2d').clearRect(0, 0, plot.width, plot.height)
   field('jump').onclick = null
@@ -54,27 +60,36 @@ function stage(message, amount) {
   field('progress').value = amount
 }
 
-async function processAudio({data:{channels, assets}}) {
+async function processAudio({data:{channels, assets, pulses, summaryOnly}}) {
   try {
     if (assets) {
       const predict = await createSeparator(assets)
       const {voice, backing} = await separate(channels, predict, progress => self.postMessage({progress}))
-      const vocals = pcmWav(voice), accompaniment = pcmWav(backing)
-      self.postMessage({vocals,accompaniment},[vocals,accompaniment])
+      const vocals = pcmWav(voice), accompaniment = summaryOnly ? null : pcmWav(backing)
+      self.postMessage({vocals,accompaniment,pulses:backingPulses(backing)},accompaniment ? [vocals,accompaniment] : [vocals])
     } else {
-      const result = analyzePitch(channels[0], progress => self.postMessage({progress}))
-      self.postMessage({result},[result.freq.buffer,result.quiet.buffer])
+      const result = analyzePitch(channels[0], progress => self.postMessage({progress}), pulses !== undefined)
+      const events = transcribe(result)
+      result.rhythm = estimateRhythm(events, result.duration, pulses)
+      delete result.levels
+      if (summaryOnly) self.postMessage({track:profileTrack({...result,events})})
+      else self.postMessage({result,events},[result.freq.buffer,result.quiet.buffer])
     }
   } catch (error) {
     self.postMessage({error:String(error)})
   }
 }
 
-function run(channels, mix, current) {
-  const code = [createSeparator, separate, pcmWav, analyzePitch, processAudio]
+function audioWorker() {
+  const code = [createSeparator, separate, pcmWav, analyzePitch, articulate, transcribe,
+    backingPulses, estimateRhythm, profileMedian, profileTrack, processAudio]
     .map(fn => fn.toString()).join('\n') + '\nself.onmessage=processAudio'
   const url = URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
-  try { worker = new Worker(url) } finally { URL.revokeObjectURL(url) }
+  try { return new Worker(url) } finally { URL.revokeObjectURL(url) }
+}
+
+function run(channels, mix, current, pulses) {
+  worker = audioWorker()
   const workerFail = error => {
     if (current !== token) return
     console.error(error)
@@ -101,16 +116,32 @@ function run(channels, mix, current) {
         tracks.backing = URL.createObjectURL(new Blob([data.accompaniment],{type:'audio/wav'}))
         // Only the separated voice is resampled for pitch and numbered notation.
         const decoded = await new OfflineAudioContext(1,1,12000).decodeAudioData(data.vocals)
-        if (current === token) run([decoded.getChannelData(0).slice()], false, current)
+        if (current === token) run([decoded.getChannelData(0).slice()], false, current, data.pulses)
       } catch (error) { workerFail(error) }
       return
     }
     report = data.result
-    events = transcribe(report)
+    events = data.events
     selectTrack('mix')
     display()
   }
-  worker.postMessage({channels,assets:mix ? window.models : null},channels.map(c => c.buffer))
+  worker.postMessage({channels,pulses,assets:mix ? window.models : null},channels.map(c => c.buffer))
+}
+
+async function decodeChannels(bytes, mix) {
+  const decoder = new OfflineAudioContext(1,1,mix ? 44100 : 12000)
+  const decoded = await decoder.decodeAudioData(bytes)
+  if (decoded.duration < .15 || decoded.duration > 600) throw new RangeError('请选择 0.15 秒到 10 分钟的音频。')
+  const channels = [decoded.getChannelData(0).slice()]
+  if (mix && decoded.numberOfChannels > 1) channels.push(decoded.getChannelData(1).slice())
+  if (!mix && decoded.numberOfChannels > 1) {
+    for (let c = 1; c < decoded.numberOfChannels; c++) {
+      const extra = decoded.getChannelData(c)
+      for (let i=0; i<extra.length; i++) channels[0][i] += extra[i]
+    }
+    for (let i=0; i<channels[0].length; i++) channels[0][i] /= decoded.numberOfChannels
+  }
+  return channels
 }
 
 async function loadTrack(input) {
@@ -126,25 +157,13 @@ async function loadTrack(input) {
   start.hidden = true
   stage('正在本地解码…',1)
   try {
-    const decoder = new OfflineAudioContext(1,1,mix ? 44100 : 12000)
-    const decoded = await decoder.decodeAudioData(await input.arrayBuffer())
+    const channels = await decodeChannels(await input.arrayBuffer(),mix)
     if (current !== token) return
-    if (decoded.duration < .15 || decoded.duration > 600)
-      return fail('请选择 0.15 秒到 10 分钟的音频。')
-    const channels = [decoded.getChannelData(0).slice()]
-    if (mix && decoded.numberOfChannels > 1) channels.push(decoded.getChannelData(1).slice())
-    if (!mix && decoded.numberOfChannels > 1) {
-      for (let c = 1; c < decoded.numberOfChannels; c++) {
-        const extra = decoded.getChannelData(c)
-        for (let i=0; i<extra.length; i++) channels[0][i] += extra[i]
-      }
-      for (let i=0; i<channels[0].length; i++) channels[0][i] /= decoded.numberOfChannels
-    }
     tracks.mix = URL.createObjectURL(input)
     stage(mix?'正在加载本地人声模型…':'正在提取旋律…',5)
     run(channels,mix,current)
-  } catch {
-    if (current === token) fail('无法读取这段音频，请检查文件或改用标准 WAV 格式。')
+  } catch (error) {
+    if (current === token) fail(error instanceof RangeError ? error.message : '无法读取这段音频，请检查文件或改用标准 WAV 格式。')
   }
 }
 
@@ -161,6 +180,7 @@ function display() {
   field('duration').textContent = duration < 1 ? duration.toFixed(2)+' 秒' : clock(duration)
   field('coverage').textContent = (coverage * 100).toFixed(1) + '%'
   field('range').textContent = low ? Math.round(low) + '–' + Math.round(high) + ' Hz' : '未识别'
+  field('beatHint').hidden = !report.rhythm.segments.length
   for (const {change, time} of highlights) {
     const button = document.createElement('button')
     button.textContent = clock(time) + (change > 0 ? '　↗ 升高约 ' : '　↘ 降低约 ') +
@@ -204,6 +224,12 @@ function drawOverview() {
   ctx.stroke()
 }
 
+function beatLabel(event) {
+  if (event.beats === undefined) return ''
+  const rounded = Math.round(event.beats * 4) / 4
+  return (rounded || event.beats.toFixed(2)) + ' 拍'
+}
+
 function draw() {
   const {freq, step, offset} = report
   const {start,end,items} = pages[pageIndex]
@@ -221,6 +247,18 @@ function draw() {
   ctx.scale(ratio, ratio)
   ctx.font = '12px monospace'
   const y = hz => 16 + (height - 52) * Math.log(1000 / hz) / Math.log(1000 / 75)
+  ctx.save()
+  ctx.strokeStyle = '#90b5a3'
+  ctx.setLineDash([3,4])
+  ctx.beginPath()
+  for (const time of report.rhythm.beats) {
+    if (time < start || time >= end) continue
+    const x = width * (time-start) / duration
+    ctx.moveTo(x,0)
+    ctx.lineTo(x,height-24)
+  }
+  ctx.stroke()
+  ctx.restore()
   for (const hz of [100, 200, 400, 800]) {
     ctx.fillStyle = '#d8e6dd'
     ctx.fillRect(0, y(hz), width, 1)
@@ -275,7 +313,14 @@ function draw() {
       button.append(note)
       text = symbol + (octave ? ' '+(octave>0?'高':'低')+Math.abs(octave)+'个八度' : '')
     }
-    button.title = stamp(event.start)+'　'+text+'　'+(event.end-event.start).toFixed(2)+' 秒'
+    const beats = beatLabel(event)
+    if (beats && (Math.min(end,event.end)-left)*width/duration >= 50) {
+      const label = document.createElement('span')
+      label.textContent = beats
+      button.append(label)
+    }
+    button.title = event.start.toFixed(2)+' 秒起 · '+text+' · '+(event.end-event.start).toFixed(2)+' 秒'+
+      (beats ? ' ≈ '+beats : '')
     button.setAttribute('aria-label',button.title)
     button.onclick = e => {e.stopPropagation();seek(left)}
     score.append(button)
@@ -296,10 +341,19 @@ function sync(time) {
     part = pages[pageIndex]
   }
   field('marker').style.left = Math.max(0,Math.min(100,100*(time-part.start)/(part.end-part.start)))+'%'
+  const segment = report.rhythm.segments.find(s => s.start <= time && time < s.end)
+  const tempo = segment ? segment.bpm+' BPM' : '未确定'
+  const source = segment ? segment.source+'估速' : '局部估速'
+  if (field('tempo').textContent !== tempo) field('tempo').textContent = tempo
+  if (field('source').textContent !== source) field('source').textContent = source
+  let timing = ''
   Array.from(field('score').children).forEach((node,i)=>{
     const n = part.items[i]
-    node.classList.toggle('active', time >= n.start && time < n.end)
+    const active = time >= n.start && time < n.end
+    node.classList.toggle('active', active)
+    if (active) timing = node.title
   })
+  if (field('timing').textContent !== timing) field('timing').textContent = timing
 }
 function tick() {
   cancelAnimationFrame(animation)
@@ -352,12 +406,46 @@ if (!window.models) {
   field('status').textContent = '当前仅支持清唱或独奏。运行 node scripts/pack.mjs 生成带人声分离模型的离线版。'
 }
 field('choose').onclick = () => file.click()
+field('compare').onclick = () => field('reference').click()
+field('replay').onclick = () => seek(Math.max(0, Number(field('issue').value)-.6))
+field('reference').onchange = async () => {
+  const input = field('reference').files[0], current = token
+  if (!input || !report) return
+  field('reference').value = ''
+  field('compare').disabled = true
+  field('issues').hidden = true
+  field('issue').replaceChildren()
+  const metrics = field('metrics')
+  metrics.textContent = '正在核对参考谱…'
+  try {
+    if (input.size > 2e6) throw Error('参考谱文件超过 2 MB。')
+    const content = await input.text()
+    if (current !== token) return
+    const r = evaluateScore(events, JSON.parse(content), report.duration)
+    const percent = n => n === null ? '—' : (100*n).toFixed(1)+'%'
+    const repeated = r.repeats ? percent(1-r.missed/r.repeats)+'（'+(r.repeats-r.missed)+'/'+r.repeats+'）' : '—'
+    metrics.textContent = [
+      '参考 '+r.expected+' 个音符，识别 '+r.predicted+' 个，匹配 '+r.count+' 个。',
+      '连续同音召回率 '+repeated+'　漏分候选 '+r.missed+'　误切候选 '+r.extra,
+      '精确率 '+percent(r.precision)+'　召回率 '+percent(r.recall)+'　起音 F1 '+percent(r.f1)+'　含收音 F1 '+percent(r.offsetF1)
+    ].join('\n')
+    for (const item of r.issues)
+      field('issue').add(new Option(item.time.toFixed(2)+' 秒 · '+item.label, item.time))
+    field('issues').hidden = !r.issues.length
+  } catch (error) {
+    if (current === token)
+      metrics.textContent = error instanceof SyntaxError ? '无法解析 JSON，请检查参考谱格式。' : error.message
+  } finally {
+    if (current === token) field('compare').disabled = false
+  }
+}
 field('clear').onclick = clearTrack
-file.onchange = () => loadTrack(file.files[0])
+file.onchange = () => file.files.length > 1 ? loadPlaylist(file.files) : loadTrack(file.files[0])
 start.ondragover = e => {e.preventDefault(); start.classList.add('over')}
 start.ondragleave = () => start.classList.remove('over')
 start.ondrop = e => {
   e.preventDefault()
   start.classList.remove('over')
-  loadTrack(e.dataTransfer.files[0])
+  if (e.dataTransfer.files.length > 1) loadPlaylist(e.dataTransfer.files)
+  else loadTrack(e.dataTransfer.files[0])
 }

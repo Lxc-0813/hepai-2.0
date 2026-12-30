@@ -1,11 +1,28 @@
 // Shared by the local browser worker and Node tests. Input is 12 kHz mono PCM.
-function analyzePitch(samples, progress = () => {}) {
+function analyzePitch(samples, progress = () => {}, separated = false) {
   const rate = 12000, hop = 360, size = 384, maxLag = 160
+  // Residual backing can make the first vocal trough slightly shallower
+  // than the one at twice its period. Still require support in a nearby frame.
+  const threshold = separated ? .22 : .16
   const scores = new Float64Array(maxLag + 2)
   const frames = Math.max(0, Math.floor((samples.length - size - maxLag - 1) / hop) + 1)
   const quiet = new Uint8Array(frames)
   const raw = new Float32Array(frames)
   const freq = new Float32Array(frames)
+  // Keep 10 ms RMS blocks for articulation. The overlapping pitch windows
+  // alone can hide a short consonant or a release between two equal notes.
+  const block = rate / 100
+  const levels = new Float32Array(Math.ceil(samples.length / block))
+  for (let i = 0; i < levels.length; i++) {
+    const start = i * block, end = Math.min(samples.length, start + block)
+    let sum = 0, power = 0
+    for (let j = start; j < end; j++) {
+      sum += samples[j]
+      power += samples[j] ** 2
+    }
+    const n = end - start
+    levels[i] = Math.sqrt(Math.max(0, power / n - (sum / n) ** 2))
+  }
   // YIN-style cumulative normalized difference. Prefer the first clear trough
   // over a deeper trough at an integer multiple of the period.
   for (let frame = 0; frame < frames; frame++) {
@@ -25,7 +42,7 @@ function analyzePitch(samples, progress = () => {}) {
       cumulative += delta
       scores[lag] = cumulative ? delta * lag / cumulative : 1
       const i = lag - 1
-      if (i < 2 || scores[i] > 0.16 || scores[i] >= scores[i-1] || scores[i] > scores[lag]) continue
+      if (i < 2 || scores[i] > threshold || scores[i] >= scores[i-1] || scores[i] > scores[lag]) continue
       const curvature = scores[i-1] + scores[lag] - 2 * scores[i]
       const period = i + 0.5 * (scores[i-1] - scores[lag]) / curvature
       if (period >= 11.95 && period <= maxLag + 0.1) raw[frame] = rate / period
@@ -57,7 +74,7 @@ function analyzePitch(samples, progress = () => {}) {
     if (highlights.every(h => Math.abs(h.time - c.time) > 4)) highlights.push(c)
     if (highlights.length === 3) break
   }
-  return { duration, step, offset: (size + maxLag) / (2 * rate), freq, quiet,
+  return { duration, step, offset: (size + maxLag) / (2 * rate), freq, quiet, levels,
     coverage: voiced.length / (frames || 1), low: percentile(.1), high: percentile(.9),
     highlights: highlights.sort((a,b) => a.time - b.time) }
 }

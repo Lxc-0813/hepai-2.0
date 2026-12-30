@@ -57,8 +57,9 @@ audio{height:38px;margin:8px 0 14px}
 #chart{margin:8px 0 10px;border-radius:12px}
 canvas{height:155px}
 #marker{z-index:1;opacity:.8}
-#score{height:72px;background:#faf8ef;border-top:1px solid #e0e6d7;position:relative;cursor:pointer}
-#score button{position:absolute;height:100%;top:0;background:none;color:var(--green);border:0;border-radius:0;padding:0;font:600 22px/1 Georgia,serif;font-variant-numeric:tabular-nums;display:grid;place-items:center}
+#score{height:88px;background:#faf8ef;border-top:1px solid #e0e6d7;position:relative;cursor:pointer}
+#score button{position:absolute;height:100%;top:0;background:none;color:var(--green);border:0;border-radius:0;padding:0 0 24px;font:600 22px/1 Georgia,serif;font-variant-numeric:tabular-nums;display:grid;place-items:center}
+#score button span{position:absolute;bottom:11px;font:12px/1.3 "Microsoft YaHei",sans-serif;color:var(--muted);white-space:nowrap}
 #score button::after{content:"";height:4px;border-radius:4px;position:absolute;inset:auto 2px 4px;background:#8ea99b}
 #score button.gap{font-size:17px;color:#819187}
 #score button.gap::after{background:transparent}
@@ -80,7 +81,14 @@ canvas{height:155px}
 #summary{font-size:13px;color:var(--muted)}
 #pages{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
 #pages button{padding:4px 10px}
-#scoreControls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+#scoreControls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+#timing{font-variant-numeric:tabular-nums;min-height:1.65em}
+#legend{display:block;margin-bottom:16px;font-size:13px}
+#review{border-top:1px solid #e0e6d7;margin-top:20px;padding-top:12px;font-size:14px}
+#review summary{cursor:pointer;font-weight:600}
+#review p,#metrics{margin:8px 0;overflow-wrap:anywhere}
+#review code{font-size:13px}
+#metrics{white-space:pre-line}
 select{border:1px solid #cad9ce;border-radius:10px;color:var(--green);font:inherit;font-size:14px;background:white;padding:4px}
 #scoreControls small{font-size:13px}
 #progress{width:100%;accent-color:var(--green);margin-top:16px}
@@ -92,13 +100,97 @@ select{border:1px solid #cad9ce;border-radius:10px;color:var(--green);font:inher
   #modes label{font-size:13px}#trackTitle{font-size:16px}
 }
 </style>
+<style id="profileStyle">
+#entry,#batchActions,#saveActions,.plays{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#entry{margin-top:22px}
+#entry button{margin:0;padding:12px 21px;font-weight:600}
+#chooseMany{color:white;border-color:#a6cbb5}
+#chooseMany:hover,#chooseMany:focus-visible{background:#285d4c}
+#batch{margin-top:18px}
+#batchActions{justify-content:flex-start;margin-bottom:12px}
+#batchActions button{font-size:14px;padding:6px 15px}
+#saveActions{margin-left:auto}
+#saveClips{color:white;background:#164738}
+#queueBox,#batchStatus{font-size:14px;color:#516b61;margin:10px 0;overflow-wrap:anywhere}
+#queueBox summary,.omitted summary{cursor:pointer}
+#queue{max-height:230px;overflow:auto;line-height:2}
+#batchProgress{width:100%;accent-color:#187050}
+#profileSheet{margin-top:22px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#profileSheet .cover{position:relative;isolation:isolate;overflow:hidden;background:#133e32;color:#fcfff6;padding:32px 5%;border-radius:24px}
+.cover::before{content:"";position:absolute;z-index:-1;top:50%;right:-70px;transform:translateY(-50%);width:348px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#153e33 3%,#ffb780 3% 16%,#153e33 16% 18%,transparent 18%),repeating-radial-gradient(circle,#7cb39566 0 1px,transparent 1px 8px)}
+#profileSheet .kicker{font-size:14px;color:#ffd09e;font-weight:600;letter-spacing:.1em}
+#profileSheet h1{font-size:clamp(26px,4vw,40px);margin:14px 0 10px;letter-spacing:-.02em}
+#profileSheet .cover p{max-width:65%;color:#e5f0e6;font-size:15px;line-height:1.8}
+.cover .stats{display:flex;gap:7%;margin-top:24px;color:#b4d2bf;font-size:13px}
+.cover .stats strong{display:block;color:white;font-size:clamp(17px,2.4vw,24px);font-weight:600}
+#profileSheet .piece{margin:18px 0;padding:26px 4%;border:1px solid #d9e1d3;background:#fff;border-radius:22px}
+#profileSheet em{font:600 14px monospace;color:#b94c28;margin-right:12px}
+#profileSheet h2{font-size:20px}
+#profileSheet h3{font-size:17px;margin:0;line-height:1.5}
+#profileSheet p{font-size:14px;color:#516b61;margin:8px 0;line-height:1.75}
+#profileSheet .movement,.motif{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6%;margin-top:12px}
+#profileSheet .big{display:block;font-size:clamp(32px,4vw,44px);letter-spacing:-.04em;color:#14664b;font-weight:600;line-height:1.5}
+.bar{display:grid;grid-template-columns:112px minmax(40px,1fr) 52px;align-items:center;gap:9px;font-size:13px;margin:9px 0}
+.bar div,.bar i{display:block;border-radius:5px;height:9px;background:#ecf0e7}
+.bar i{background:#6d9986}.bar:nth-child(2) i{background:#1b7353}.bar:last-child i{background:#e88754}
+.bar b{text-align:right;font-weight:500}
+#profileSheet .motif{grid-template-columns:1.5fr 1fr;background:#f7f8ee;border-radius:15px;padding:20px 3%;margin-top:22px;gap:20px}
+.motif svg{width:100%;max-height:120px}
+.hold{padding:17px 0 8px}
+.tip{padding:16px 20px 10px;border-left:4px solid #ed8650;border-radius:4px 12px 12px 4px;margin-top:18px;background:#fff5e8}
+#profileSheet .subtle,#profileSheet .method p,.omitted p{font-size:13px}
+#profileSheet .subtle{margin-top:16px}
+#profileSheet .hear{display:inline-flex;align-items:center;gap:7px;max-width:100%;font:500 13px/1.6 "Microsoft YaHei",sans-serif;color:#155940;background:#edf5ea;border:1px solid #cadfce;border-radius:18px;padding:5px 11px}
+button.hear::before{content:"▶";font-size:10px;flex-shrink:0}
+#profileSheet button.hear:hover,#profileSheet button.hear[aria-pressed=true]{color:white;background:#155940}
+button.hear[aria-pressed=true]::before{content:"■"}
+.hear time{white-space:nowrap}.hear span{text-align:left}
+.plays{margin-top:14px}
+.tableWrap{overflow-x:auto}
+#profileSheet table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px}
+#profileSheet th,#profileSheet td{text-align:right;border-bottom:1px solid #e5e9df;padding:11px 6px}
+#profileSheet th:first-child{text-align:left;white-space:normal;min-width:104px;max-width:230px}
+#profileSheet thead th{font-weight:500;color:#516b61}
+.method,.omitted{font-size:14px;margin:20px 3%}
+@media(max-width:850px){
+  .cover::before{width:250px;right:-100px;opacity:.65}
+  #profileSheet .cover p{max-width:78%}
+  #profileSheet .movement,#profileSheet .motif{grid-template-columns:1fr;gap:10px}
+  .motif svg{max-height:90px}
+}
+@media(max-width:620px){
+  #entry button{padding:9px 12px;font-size:14px}
+  #profileSheet .cover{padding:22px 6%}.cover::before{opacity:.14}
+  #profileSheet .cover p{max-width:none}.cover .stats{gap:6%;flex-wrap:wrap}
+  #batchActions button{padding:6px 10px;font-size:13px}
+  #batchActions,#saveActions{gap:5px}
+  #profileSheet .piece{padding:18px 5%}
+  #profileSheet table,#profileSheet tbody{display:block}
+  #profileSheet thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  #profileSheet tbody tr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px 4px;align-items:center;padding:15px 0;border-bottom:1px solid #dbe3d6}
+  #profileSheet tbody :is(th,td){padding:0;border:none;text-align:left;min-width:0}
+  #profileSheet tbody th:first-child{grid-column:1/3;grid-row:1;font-size:15px}
+  #profileSheet tbody td:last-child{grid-column:2/4;grid-row:3;text-align:right}
+  #profileSheet tbody td:nth-child(4){grid-row:1;grid-column:3}
+  #profileSheet tbody td:nth-child(5){grid-row:2;grid-column:3}
+  #profileSheet tbody td:nth-child(6){grid-row:3;grid-column:1}
+  #profileSheet tbody td::before{display:block;color:#516b61;font-size:11px}
+  #profileSheet td:nth-child(2)::before{content:"同音或小步"}
+  #profileSheet td:nth-child(3)::before{content:"起音间隔"}
+  #profileSheet td:nth-child(4)::before{content:"短接长"}
+  #profileSheet td:nth-child(5)::before{content:"BPM"}
+  #profileSheet td:nth-child(6)::before{content:"估速覆盖"}
+}
+@media print{.piece,.cover,tr{break-inside:avoid}.tableWrap{overflow:visible}#batchActions,#queueBox,footer{display:none}}
+</style>
 </head>
 <body>
 <main>
 <header><div class="brand"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><path d="M3 12v6m7-12v18m7-21v24m7-19v14m7-10v6" stroke="#164738" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="8" r="3.7" fill="#ef6c42"/></svg>合拍<small>2.0</small></div>歌单零交集，旋律也合拍。</header>
 <div id="intro"><h1>听见旋律的起伏</h1>
 <p class="note">个人音频分析　/　音频只在本机处理，不会上传。</p></div>
-<input type="file" id="file" accept="audio/*,.wav,.flac,.mp3,.m4a,.ogg" hidden>
+<input type="file" id="file" accept="audio/*,.wav,.flac,.mp3,.m4a,.ogg" multiple hidden>
+<input type="file" id="many" accept="audio/*,.wav,.flac,.mp3,.m4a,.ogg" multiple hidden>
 <section id="start">
 <svg id="art" viewBox="0 0 440 440" aria-hidden="true">
 <circle cx="220" cy="220" r="206" fill="#0d3127"/>
@@ -107,14 +199,28 @@ select{border:1px solid #cad9ce;border-radius:10px;color:var(--green);font:inher
 <path d="M160 224 Q188 160 212 218 T281 210" fill="none" stroke="#fff3d3" stroke-width="5"/>
 <circle cx="220" cy="220" r="10" fill="#173c30"/></svg>
 <h2>从一段声音开始</h2>
-<p>拖入歌曲，先分离人声与伴奏，再跟着音高轨迹读简谱。也可以直接分析一段清唱或独奏。</p>
+<p>拖入一首歌，跟着人声读简谱。一次选多首，看看哪些旋律走向和节奏在你的歌单里反复出现。</p>
 <fieldset id="modes" aria-label="音频类型">
 <label><input type="radio" name="mode" value="mix" checked>歌曲分离</label>
 <label><input type="radio" name="mode" value="solo">清唱或独奏</label>
 </fieldset>
-<button id="choose">选择本地音频　↗</button>
+<div id="entry"><button id="choose">单曲分析　↗</button>
+<button id="chooseMany">听歌偏好报告　↗</button></div>
 </section>
 <div id="status" role="status" aria-live="polite"></div>
+<section id="batch" hidden>
+<div class="row" id="batchActions">
+<button id="leaveBatch">取消分析</button>
+<button id="retryBatch" hidden>重试失败项</button>
+<div id="saveActions" hidden>
+<button id="saveReport">保存报告</button>
+<button id="saveClips">保存带试听版</button></div>
+</div>
+<div id="batchStatus" role="status"></div>
+<progress id="batchProgress" max="1" aria-label="歌单分析进度"></progress>
+<details id="queueBox"><summary>曲目处理记录</summary><ol id="queue"></ol></details>
+<article id="profileSheet" hidden></article>
+</section>
 <section id="report" hidden>
 <div class="row"><h2 id="name"></h2><button id="clear">清空</button></div>
 <progress id="progress" aria-label="分析进度" max="100"></progress>
@@ -123,6 +229,7 @@ select{border:1px solid #cad9ce;border-radius:10px;color:var(--green);font:inher
 <div><small>文件时长</small><strong id="duration"></strong></div>
 <div><small>有效帧占比</small><strong id="coverage"></strong></div>
 <div><small>主要音域（中间 80%）</small><strong id="range"></strong></div>
+<div><small id="source">局部估速</small><strong id="tempo"></strong></div>
 </div>
 <div id="stems" hidden>
 <button data-track="mix" aria-pressed="true">原曲</button>
@@ -138,12 +245,22 @@ select{border:1px solid #cad9ce;border-radius:10px;color:var(--green);font:inher
 <div id="chart"><canvas aria-label="音高随时间变化，空白处为未识别。可用下方播放器选择回听位置。"></canvas><div id="score" aria-label="对应的数字简谱"></div><div id="marker"></div></div>
 <div id="scoreControls">
 <label>1 = <select id="key" aria-label="简谱调号"></select></label>
-<small>上下点表示八度，横条表示时长。0 表示静音，? 表示未识别。点击数字回听。</small>
+<small id="timing"></small>
 </div>
+<small id="legend">上下点表示八度，横条表示实际时长。0 表示静音，? 表示未识别。点击数字回听。<span id="beatHint">竖虚线为估计拍点，拍数按 ¼ 拍取近似值。</span></small>
 <h2>值得回听的变化</h2><div id="moments"></div>
+<details id="review">
+<summary>用参考谱复测</summary>
+<p>导入本地 JSON，按原录音的秒数填写起止时间和 MIDI 音高。合并延音线，按时间排列单声部音符。可用 from 和 to 限定复测区间。</p>
+<p><code>{"from":0,"notes":[{"start":0.2,"end":0.7,"pitch":60}]}</code></p>
+<input type="file" id="reference" accept=".json,application/json" hidden>
+<button id="compare">选择参考谱</button>
+<div id="metrics" role="status"></div>
+<div id="issues" hidden><select id="issue" aria-label="待核听位置"></select> <button id="replay">回听</button></div>
+</details>
 </div>
 </section>
 <footer>建议使用 WAV、MP3 或浏览器支持的其他音频，单个文件不超过 80 MB、10 分钟。<br>歌曲模式在本机运行 Spleeter。和声、混响和伴奏残留可能影响识别。简谱按实际时间排列，默认 1=C4，未推断拍号与小节。有效帧占比不代表准确率。</footer>
 </main>
-<script src="local/engine.js"></script><script src="src/pitch.js"></script><script src="src/score.js"></script><script src="src/separate.js"></script><script src="src/app.js"></script>
+<script src="local/engine.js"></script><script src="src/pitch.js"></script><script src="src/score.js"></script><script src="src/rhythm.js"></script><script src="src/evaluate.js"></script><script src="src/separate.js"></script><script src="src/profile.js"></script><script src="src/app.js"></script><script src="src/profile-view.js"></script><script src="src/batch.js"></script>
 </body></html>

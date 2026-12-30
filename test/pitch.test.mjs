@@ -20,6 +20,14 @@ test('上扫和下扫能标出不同变化方向', () => {
     assert.ok(report.high > report.low)
   }
 })
+test('分离人声中弱低八度残留不会压过主音，独奏仍保留基频', () => {
+  const samples = Float32Array.from({length:12000}, (_,i) =>
+    .3*Math.sin(2*Math.PI*220*i/12000)+.096*Math.sin(2*Math.PI*110*i/12000))
+  const vocal = analyzePitch(samples,undefined,true)
+  assert.ok(vocal.coverage>.95 && vocal.low>215 && vocal.high<225)
+  const solo = analyzePitch(samples)
+  assert.ok(solo.low>109 && solo.high<111)
+})
 test('短输入、静音、直流、白噪声不输出旋律', () => {
   let seed = 29
   const noise = Float32Array.from({length:12000}, () => ((seed = seed * 16807 % 2147483647) / 2147483647) - .5)

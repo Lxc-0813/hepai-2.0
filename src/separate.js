@@ -121,11 +121,11 @@ async function separate(channels, predict, progress = () => {}) {
   return {voice, backing}
 }
 
-function pcmWav(samples) {
+function pcmWav(samples, rate = 44100) {
   const ab = new ArrayBuffer(44 + samples.length * 2), view = new DataView(ab)
   for (const [pos, text] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])
     for (let i = 0; i < text.length; i++) view.setUint8(pos+i, text.charCodeAt(i))
-  for (const [pos, n] of [[4,ab.byteLength-8],[16,16],[24,44100],[28,88200],[40,ab.byteLength-44]])
+  for (const [pos, n] of [[4,ab.byteLength-8],[16,16],[24,rate],[28,rate*2],[40,ab.byteLength-44]])
     view.setUint32(pos,n,true)
   for (const [pos,n] of [[20,1],[22,1],[32,2],[34,16]]) view.setUint16(pos,n,true)
   const pcm = new Int16Array(ab,44)
