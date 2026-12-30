@@ -23,7 +23,7 @@
 ## 从这里开始
 
 - [开发目标、阶段和验收办法](docs/PLAN.md)
-- [给 Sandro 的需求讨论稿](docs/SANDRO.md)
+- [给 Sandro 的需求讨论稿](docs/SANDRO.md)，[在议题 #1 直接回复](https://github.com/Lxc-0813/hepai-2.0/issues/1)
 - [两页项目书](docs/合拍2.0-项目书.docx)
 
 先验证一个小问题，再决定下一步。请勿提交真实歌单、音频、个人报告或密钥。
