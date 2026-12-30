@@ -106,6 +106,16 @@ select{border:1px solid #cad9ce;border-radius:10px;color:var(--green);font:inher
 #entry button{margin:0;padding:12px 21px;font-weight:600}
 #chooseMany{color:white;border-color:#a6cbb5}
 #chooseMany:hover,#chooseMany:focus-visible{background:#285d4c}
+#chooseList{display:block;margin-top:18px;border:0;color:#e9f7eb;padding:0;border-bottom:1px solid #95bda6;border-radius:0;font-size:14px}
+#chooseList:hover,#chooseList:focus-visible{background:#285d4c}
+#mapping,#listOutcome,.panel{margin:18px 0;padding:22px;background:white;border:1px solid #d9e1d3;border-radius:18px}
+.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0}
+.toolbar button,#mapping button,#listOutcome button,.panel button{padding:5px 13px;font-size:14px}
+button:disabled{opacity:.5;cursor:default}
+#mappingRows label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,44%);gap:10px;border-bottom:1px solid #e2e9dc;padding:9px 0;font-size:14px;align-items:center;overflow-wrap:anywhere}
+#mappingRows small{display:block;font-size:12px}#mappingRows{max-height:50vh;overflow:auto}
+#mappingRows select{width:100%}
+#analyzeList{color:white;background:#164738}
 #batch{margin-top:18px}
 #batchActions{justify-content:flex-start;margin-bottom:12px}
 #batchActions button{font-size:14px;padding:6px 15px}
@@ -227,8 +237,22 @@ button.hear[aria-pressed=true]::before{content:"■"}
 </fieldset>
 <div id="entry"><button id="choose">单曲分析　↗</button>
 <button id="chooseMany">听歌偏好报告　↗</button></div>
+<button id="chooseList">已有歌单清单？导入 CSV / JSON →</button>
+<input type="file" id="listFile" accept=".csv,.json,.tsv" hidden>
 </section>
 <div id="status" role="status" aria-live="polite"></div>
+<section id="mapping" hidden>
+<div class="row"><h2>核对歌单和本地音频</h2><button id="closeList">返回</button></div>
+<p class="note">只读取清单和你选择的本地音频。请核对同名、翻唱和现场版。可留空缺失项。</p>
+<div class="toolbar">
+<input type="file" id="listAudio" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg" multiple hidden>
+<button id="bindFiles">选择本地音频</button><button id="saveList">导出清单</button>
+<label><input type="checkbox" id="unbound">只看待配对</label></div>
+<p id="mappingStats" role="status"></p>
+<div id="mappingRows"></div>
+<div class="toolbar"><button id="listPrev">上一页</button><small id="listPage"></small><button id="listNext">下一页</button></div>
+<div class="toolbar"><label><input type="checkbox" id="confirmed">我已核对配对和版本</label><button id="analyzeList" disabled>分析已配对歌曲</button></div>
+</section>
 <section id="batch" hidden>
 <div class="row" id="batchActions">
 <button id="leaveBatch">取消分析</button>
@@ -240,6 +264,7 @@ button.hear[aria-pressed=true]::before{content:"■"}
 <div id="batchStatus" role="status"></div>
 <progress id="batchProgress" max="1" aria-label="歌单分析进度"></progress>
 <details id="queueBox"><summary>曲目处理记录</summary><ol id="queue"></ol></details>
+<div id="listOutcome" hidden><p id="listMetrics"></p><button id="saveOutcome">导出清单与分析状态</button></div>
 <article id="profileSheet" hidden></article>
 </section>
 <section id="report" hidden>
@@ -283,5 +308,5 @@ button.hear[aria-pressed=true]::before{content:"■"}
 </section>
 <footer>建议使用 WAV、MP3 或浏览器支持的其他音频，单个文件不超过 80 MB、10 分钟。<br>歌曲模式在本机运行 Spleeter。和声、混响和伴奏残留可能影响识别。简谱按实际时间排列，默认 1=C4，未推断拍号与小节。有效帧占比不代表准确率。</footer>
 </main>
-<script src="local/engine.js"></script><script src="src/pitch.js"></script><script src="src/score.js"></script><script src="src/rhythm.js"></script><script src="src/evaluate.js"></script><script src="src/separate.js"></script><script src="src/profile.js"></script><script src="src/app.js"></script><script src="src/profile-view.js"></script><script src="src/batch.js"></script>
+<script src="local/engine.js"></script><script src="src/pitch.js"></script><script src="src/score.js"></script><script src="src/rhythm.js"></script><script src="src/evaluate.js"></script><script src="src/separate.js"></script><script src="src/profile.js"></script><script src="src/playlist.js"></script><script src="src/app.js"></script><script src="src/profile-view.js"></script><script src="src/batch.js"></script><script src="src/mapping.js"></script>
 </body></html>

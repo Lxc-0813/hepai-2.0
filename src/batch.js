@@ -33,9 +33,10 @@ async function analyzeFile(row,list,update) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
   signal.throwIfAborted()
   const key = Array.from(hash).join('.')
-  const prior = list.rows.find(r=>r.track && r.key===key)
+  const prior = list.rows.find(r=>r.track && (r.key===key || row.songId && r.songId===row.songId))
   if (prior) {
-    row.skipped = '与第 '+(prior.index+1)+' 首文件内容相同'
+    row.skipped = '与第 '+(prior.index+1)+(prior.key===key?' 首文件内容相同':' 首歌曲 ID 相同')
+    row.duplicate = prior
     return
   }
   row.key = key
@@ -62,6 +63,7 @@ async function processPlaylist(list) {
   const pending = list.rows.filter(r=>!r.track && !r.skipped)
   const progress = field('batchProgress')
   field('batchStatus').hidden = progress.hidden = false
+  field('listOutcome').hidden = true
   field('saveActions').hidden = field('retryBatch').hidden = field('profileSheet').hidden = true
   field('leaveBatch').textContent = '取消分析'
   for (const [i,row] of pending.entries()) {
@@ -85,6 +87,7 @@ async function processPlaylist(list) {
     }
   }
   const result = listeningProfile(list.rows)
+  if (list.manifest) showListOutcome(list)
   field('queueBox').open = !result.valid.length
   field('batchStatus').hidden = progress.hidden = true
   field('leaveBatch').textContent = '重新选择'
@@ -96,18 +99,21 @@ async function processPlaylist(list) {
 
 function loadPlaylist(files) {
   const rows = Array.from(files,(file,index)=>({index,name:file.name,file}))
+  startPlaylist(rows)
+}
+function startPlaylist(rows,manifest) {
   if (!rows.length) return
   clearTrack()
   const mix = document.querySelector('[name=mode]:checked').value==='mix'
   if (mix && !window.models) return fail('请使用带人声分离模型的离线版。')
-  playlist = {rows,mix,controller:new AbortController()}
+  playlist = {rows,mix,manifest,controller:new AbortController()}
   document.body.classList.add('busy')
   start.hidden = true
   field('batch').hidden = false
   field('queueBox').open = true
   field('queue').replaceChildren(...rows.map(row=>{
     const li = document.createElement('li')
-    li.textContent = row.name+'　等待分析'
+    li.textContent = row.name+'　'+(row.skipped || '等待分析')
     return li
   }))
   processPlaylist(playlist)

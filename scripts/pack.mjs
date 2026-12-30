@@ -7,7 +7,8 @@ const read = path => readFile(new URL(path, root), 'utf8')
 let html = await read('index.html')
 const sources = []
 for (const name of ['local/engine.js', 'src/pitch.js', 'src/score.js', 'src/rhythm.js',
-  'src/evaluate.js', 'src/separate.js', 'src/profile.js', 'src/app.js', 'src/profile-view.js', 'src/batch.js']) {
+  'src/evaluate.js', 'src/separate.js', 'src/profile.js', 'src/playlist.js',
+  'src/app.js', 'src/profile-view.js', 'src/batch.js', 'src/mapping.js']) {
   const code = (await read(name)).replace(/\r\n?/g, '\n')
   const tag = '<script src="' + name + '"></script>'
   if (!html.includes(tag) || /<\/script/i.test(code)) throw new Error('无法内嵌 ' + name)
