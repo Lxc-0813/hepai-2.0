@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'; worker-src blob:; media-src blob:; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: blob: 'wasm-unsafe-eval'; connect-src blob:; style-src 'unsafe-inline'; worker-src blob:; media-src blob:; img-src data:">
 <title>合拍 2.0 · 个人旋律分析</title>
 <link rel="icon" href="data:,">
 <style>
@@ -37,13 +37,67 @@ audio{width:100%;display:block;margin:12px 0 22px}
 #moments{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}
 footer{border-top:1px solid #d7dfd2;margin-top:34px;padding-top:18px}
 @media(max-width:620px){#start{padding:30px 7% 120px}#start p{max-width:100%}#art{width:70%;top:109%}header{font-size:12px}.brand{font-size:20px}#report{padding:15px}#stats{gap:12px 22px}#clear{flex-shrink:0}h1{margin-top:26px}}
+#modes{border:0;padding:0;margin:20px 0 0;display:flex;gap:10px;flex-wrap:wrap}
+#modes label{cursor:pointer;display:flex;align-items:center;gap:6px;color:#e4f0e7;font-size:15px}
+#modes input{accent-color:#ffab73;width:16px;height:16px;margin:0}
+#start{padding-block:42px}#choose{margin-top:20px}
+body.busy #intro{display:none}
+#status:not(:empty){margin:20px 0 0}
+#stats{gap:12px 7%;margin:10px 0 14px}
+#stats strong{font-size:20px}
+#report{margin-top:16px;padding:18px 24px}
+#report button,select{font-size:14px;padding:6px 13px}
+#report .row{gap:8px}#report button:disabled{cursor:default;opacity:.35}
+#stems{display:flex;align-items:center;gap:5px}
+#stems button{border-color:transparent}
+#stems button[aria-pressed=true]{background:var(--green);color:white}
+#stems small{margin-left:auto}
+audio{height:38px;margin:8px 0 14px}
+#trackTitle{font-size:17px}
+#chart{margin:8px 0 10px;border-radius:12px}
+canvas{height:155px}
+#marker{z-index:1;opacity:.8}
+#score{height:72px;background:#faf8ef;border-top:1px solid #e0e6d7;position:relative;cursor:pointer}
+#score button{position:absolute;height:100%;top:0;background:none;color:var(--green);border:0;border-radius:0;padding:0;font:600 22px/1 Georgia,serif;font-variant-numeric:tabular-nums;display:grid;place-items:center}
+#score button::after{content:"";height:4px;border-radius:4px;position:absolute;inset:auto 2px 4px;background:#8ea99b}
+#score button.gap{font-size:17px;color:#819187}
+#score button.gap::after{background:transparent}
+#score button:hover,#score button.active{background:#ffebd1;color:#ad421d}
+#score button.active::after{background:#e96b43}
+#score b{position:relative;font-weight:inherit}
+#score sup{position:absolute;right:100%;top:-1px;font:14px serif}
+#score i{position:absolute;left:50%;transform:translateX(-50%);font:700 12px/5px Arial;white-space:pre}
+#score .up{bottom:calc(100% + 2px)}#score .down{top:calc(100% + 2px)}
+#overview{position:relative;background:#f2f7f0;overflow:hidden;border-radius:7px;margin:8px 0}
+#overview canvas{height:44px}
+#window{position:absolute;inset-block:0;background:#ed7e4726;border:1px solid #e6854c;min-width:3px;pointer-events:none}
+#jump{border:none;color:var(--muted);font-size:13px;padding:2px 0}
+#score button.gap.active::after{background:transparent}
+#score button.gap.active{color:#805c43}
+#score b{font-family:Arial,sans-serif}
+#score sup{font-size:13px}
+#report #jump{font-size:13px;padding:3px 4px}
+#summary{font-size:13px;color:var(--muted)}
+#pages{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+#pages button{padding:4px 10px}
+#scoreControls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+select{border:1px solid #cad9ce;border-radius:10px;color:var(--green);font:inherit;font-size:14px;background:white;padding:4px}
+#scoreControls small{font-size:13px}
+#progress{width:100%;accent-color:var(--green);margin-top:16px}
+@media(max-width:620px){
+  #report{padding:14px}#stats strong{font-size:16px}#stats small{font-size:12px}
+  #stats{gap:12px}#pages{gap:4px}#pages small{font-size:12px}
+  #stems small{display:none}#report #stems button{padding:5px 10px}
+  #screen{flex-wrap:wrap}#start{padding:26px 6% 100px}#modes{gap:12px}
+  #modes label{font-size:13px}#trackTitle{font-size:16px}
+}
 </style>
 </head>
 <body>
 <main>
 <header><div class="brand"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><path d="M3 12v6m7-12v18m7-21v24m7-19v14m7-10v6" stroke="#164738" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="8" r="3.7" fill="#ef6c42"/></svg>合拍<small>2.0</small></div>歌单零交集，旋律也合拍。</header>
-<h1>听见旋律的起伏</h1>
-<p class="note">个人音频分析　/　音频只在本机处理，不会上传。</p>
+<div id="intro"><h1>听见旋律的起伏</h1>
+<p class="note">个人音频分析　/　音频只在本机处理，不会上传。</p></div>
 <input type="file" id="file" accept="audio/*,.wav,.flac,.mp3,.m4a,.ogg" hidden>
 <section id="start">
 <svg id="art" viewBox="0 0 440 440" aria-hidden="true">
@@ -53,25 +107,43 @@ footer{border-top:1px solid #d7dfd2;margin-top:34px;padding-top:18px}
 <path d="M160 224 Q188 160 212 218 T281 210" fill="none" stroke="#fff3d3" stroke-width="5"/>
 <circle cx="220" cy="220" r="10" fill="#173c30"/></svg>
 <h2>从一段声音开始</h2>
-<p>拖入一首歌、一段哼唱或独奏。建议先用清晰的单声部录音，看看哪些地方唱高了，又落了下来。</p>
+<p>拖入歌曲，先分离人声与伴奏，再跟着音高轨迹读简谱。也可以直接分析一段清唱或独奏。</p>
+<fieldset id="modes" aria-label="音频类型">
+<label><input type="radio" name="mode" value="mix" checked>歌曲分离</label>
+<label><input type="radio" name="mode" value="solo">清唱或独奏</label>
+</fieldset>
 <button id="choose">选择本地音频　↗</button>
 </section>
 <div id="status" role="status" aria-live="polite"></div>
 <section id="report" hidden>
 <div class="row"><h2 id="name"></h2><button id="clear">清空</button></div>
+<progress id="progress" aria-label="分析进度" max="100"></progress>
 <div id="result" hidden>
 <div id="stats">
 <div><small>文件时长</small><strong id="duration"></strong></div>
 <div><small>有效帧占比</small><strong id="coverage"></strong></div>
 <div><small>主要音域（中间 80%）</small><strong id="range"></strong></div>
 </div>
-<div class="row"><h2>音高轨迹</h2><small>点击曲线回听</small></div>
-<div id="chart"><canvas aria-label="音高随时间变化，空白处为未识别。可用下方播放器选择回听位置。"></canvas><div id="marker"></div></div>
+<div id="stems" hidden>
+<button data-track="mix" aria-pressed="true">原曲</button>
+<button data-track="voice" aria-pressed="false">人声</button>
+<button data-track="backing" aria-pressed="false">伴奏</button>
+<small>切换试听保留播放位置</small></div>
 <audio controls preload="metadata"></audio>
+<div class="row" id="screen"><h2 id="trackTitle">音高轨迹与简谱</h2>
+<div id="pages"><button id="prev" aria-label="上一段">‹</button>
+<small id="interval"></small><button id="next" aria-label="下一段">›</button></div></div>
+<div id="overview"><canvas aria-label="整曲音高概览，点击跳转到任意时间"></canvas><div id="window"></div></div>
+<div class="row" id="summary">橙框为当前片段，点击概览跳转。<button id="jump">首个音符 ↗</button></div>
+<div id="chart"><canvas aria-label="音高随时间变化，空白处为未识别。可用下方播放器选择回听位置。"></canvas><div id="score" aria-label="对应的数字简谱"></div><div id="marker"></div></div>
+<div id="scoreControls">
+<label>1 = <select id="key" aria-label="简谱调号"></select></label>
+<small>上下点表示八度，横条表示时长。0 表示静音，? 表示未识别。点击数字回听。</small>
+</div>
 <h2>值得回听的变化</h2><div id="moments"></div>
 </div>
 </section>
-<footer>建议使用 WAV、MP3 或浏览器支持的其他音频，单个文件不超过 80 MB、10 分钟。<br>本版估计约 75–1000 Hz 的单声部音高。混音中的伴奏可能盖过人声，空白处表示缺少稳定结果。有效帧占比不代表准确率。</footer>
+<footer>建议使用 WAV、MP3 或浏览器支持的其他音频，单个文件不超过 80 MB、10 分钟。<br>歌曲模式在本机运行 Spleeter。和声、混响和伴奏残留可能影响识别。简谱按实际时间排列，默认 1=C4，未推断拍号与小节。有效帧占比不代表准确率。</footer>
 </main>
-<script src="src/pitch.js"></script><script src="src/app.js"></script>
+<script src="local/engine.js"></script><script src="src/pitch.js"></script><script src="src/score.js"></script><script src="src/separate.js"></script><script src="src/app.js"></script>
 </body></html>

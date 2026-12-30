@@ -3,6 +3,7 @@ function analyzePitch(samples, progress = () => {}) {
   const rate = 12000, hop = 360, size = 384, maxLag = 160
   const scores = new Float64Array(maxLag + 2)
   const frames = Math.max(0, Math.floor((samples.length - size - maxLag - 1) / hop) + 1)
+  const quiet = new Uint8Array(frames)
   const raw = new Float32Array(frames)
   const freq = new Float32Array(frames)
   // YIN-style cumulative normalized difference. Prefer the first clear trough
@@ -15,7 +16,7 @@ function analyzePitch(samples, progress = () => {}) {
       sum += samples[j]
       energy += samples[j] ** 2
     }
-    if (energy / size - (sum / size) ** 2 < 0.00001) continue
+    if (energy / size - (sum / size) ** 2 < 0.00001) { quiet[frame] = 1; continue }
     let cumulative = 0
     for (let lag = 1; lag <= maxLag + 1; lag++) {
       let delta = 0
@@ -56,7 +57,7 @@ function analyzePitch(samples, progress = () => {}) {
     if (highlights.every(h => Math.abs(h.time - c.time) > 4)) highlights.push(c)
     if (highlights.length === 3) break
   }
-  return { duration, step, offset: (size + maxLag) / (2 * rate), freq,
+  return { duration, step, offset: (size + maxLag) / (2 * rate), freq, quiet,
     coverage: voiced.length / (frames || 1), low: percentile(.1), high: percentile(.9),
     highlights: highlights.sort((a,b) => a.time - b.time) }
 }
