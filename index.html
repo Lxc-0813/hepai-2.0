@@ -136,6 +136,26 @@ select{border:1px solid #cad9ce;border-radius:10px;color:var(--green);font:inher
 .bar b{text-align:right;font-weight:500}
 #profileSheet .motif{grid-template-columns:1.5fr 1fr;background:#f7f8ee;border-radius:15px;padding:20px 3%;margin-top:22px;gap:20px}
 .motif svg{width:100%;max-height:120px}
+.comparison{grid-column:1/-1;min-width:0}
+.excerpt{min-width:0;max-width:100%;padding:8px 0;text-align:left}
+.phraseHead{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:space-between}
+.phraseHead small{font-size:12px}
+.notation{display:grid;overflow-x:auto;gap:3px;margin-top:6px;padding-bottom:3px;scrollbar-width:thin}
+.tone{position:relative;display:grid;text-align:center;justify-items:center;background:#f1f4ed;border-radius:7px;padding:11px 0 6px;box-shadow:inset 0 0 0 1px #e2eadd}
+.tone b{font:600 19px/1 Arial,sans-serif;position:relative}
+.tone i{position:absolute;font:700 10px/1 Arial,sans-serif;left:50%;transform:translateX(-50%)}
+.tone .above{bottom:100%}.tone .below{top:100%}
+.tone small{font:12px/1.5 monospace;margin-top:9px}
+.tone u{height:3px;border-radius:4px;background:#4c8d72}
+.tone.featured{background:#daefd6}
+.tone.sounding{color:#8b310a;background:#ffdab1;box-shadow:inset 0 0 0 2px #e76c3d}
+.tone.sounding u{background:#d66030}
+.tone.aligned{box-shadow:inset 0 0 0 2px #e8884e}
+#profileSheet :is(.movement,.motif)>div{min-width:0}
+#profileSheet td .excerpt{width:264px}
+#profileSheet .excerpt .hear{font-size:12px;padding:5px 8px}
+#profileSheet .tableWrap table{font-size:12px}
+#profileSheet th:first-child{min-width:76px}
 .hold{padding:17px 0 8px}
 .tip{padding:16px 20px 10px;border-left:4px solid #ed8650;border-radius:4px 12px 12px 4px;margin-top:18px;background:#fff5e8}
 #profileSheet .subtle,#profileSheet .method p,.omitted p{font-size:13px}
@@ -170,7 +190,8 @@ button.hear[aria-pressed=true]::before{content:"■"}
   #profileSheet tbody tr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px 4px;align-items:center;padding:15px 0;border-bottom:1px solid #dbe3d6}
   #profileSheet tbody :is(th,td){padding:0;border:none;text-align:left;min-width:0}
   #profileSheet tbody th:first-child{grid-column:1/3;grid-row:1;font-size:15px}
-  #profileSheet tbody td:last-child{grid-column:2/4;grid-row:3;text-align:right}
+  #profileSheet tbody td:last-child{grid-column:1/4;grid-row:4}
+  #profileSheet td .excerpt{width:100%}
   #profileSheet tbody td:nth-child(4){grid-row:1;grid-column:3}
   #profileSheet tbody td:nth-child(5){grid-row:2;grid-column:3}
   #profileSheet tbody td:nth-child(6){grid-row:3;grid-column:1}

@@ -26,6 +26,18 @@ test('短停顿和未归零的再次起音分别切开，起音和收音跟随�
   }
 })
 
+test('不把偏离局部拍点的浅音量回落切成短音，真实中断仍按实测时间保留',()=>{
+  const timing = ()=>({segments:[{start:0,end:2,bpm:80}]})
+  const notes = (attack,gain)=>{
+    const samples = signal(t=>tone(t)*(t>=attack-.04 && t<attack ? gain:1),2)
+    return transcribe(analyzePitch(samples),timing).filter(n=>n.pitch!==null)
+  }
+  assert.equal(notes(.32,.28).length,1)
+  assert.equal(notes(.38,.28).length,2)
+  near(notes(.32,0)[1].start,.32)
+  assert.equal(notes(.19,.28).length,1)
+})
+
 test('颤音、渐强渐弱、单个弱块和短暂掉帧不切断长音', () => {
   for (const pcm of [
     signal(t => .3*Math.sin(2*Math.PI*220*t+Math.sin(2*Math.PI*5*t))),

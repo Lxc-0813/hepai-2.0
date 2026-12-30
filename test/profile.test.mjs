@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {profileTrack, listeningProfile} from '../src/profile.js'
+import {profileTrack, listeningProfile, segmentPhrases} from '../src/profile.js'
 import {pcmWav} from '../src/separate.js'
 
 function sequence(pitches,spacing=.25,start=0) {
@@ -30,11 +30,37 @@ test('相同音程的短句允许整体移调和变速，保留每首的实际�
   const a = track(ascending), b = track(sequence(ascending.map(n=>n.pitch-5),.5,2))
   const p = listeningProfile([{track:a},{track:b}])
   assert.equal(p.motif.size,2)
-  assert.deepEqual(p.motif.steps,[2,2,2])
+  assert.deepEqual(p.motif.steps,Array(16).fill(2))
+  assert.deepEqual(p.motif.examples.map(x=>x.clip.end),[4.25,10.5])
   assert.equal(p.motif.error,0)
   assert.deepEqual(p.motif.examples.map(x=>x.clip.start),[0,2])
   assert.equal(p.spacing,.375)
   assert.equal(p.motif.group.size,2)
+})
+
+test('整句中四音相同，但前后不同或最后一音长短不符时不计为相似乐句',()=>{
+  const a=sequence([60,62,64,65,67,69])
+  const b=sequence([61,62,64,65,67,68])
+  const c=structuredClone(a)
+  c.at(-1).end+=1.5
+  const repeat = notes=>track([0,5,10].flatMap(t=>notes.map(n=>({...n,start:n.start+t,end:n.end+t}))))
+  const rows=[a,b,c].map(notes=>({track:repeat(notes)}))
+  assert.equal(listeningProfile(rows).motif,null)
+})
+
+test('延长收音后立即起下一句，两句各自保留首尾和短接长位置',()=>{
+  const notes=sequence([60,62,64,65],.2)
+  notes[3].end=1.35
+  notes[3].beats=1.5
+  notes.push(...sequence([62,64,65,67],.2,1.35))
+  const split=segmentPhrases(notes)
+  assert.deepEqual(split.map(run=>run.length),[4,4])
+  const t=track(notes)
+  assert.equal(t.holds.length,1)
+  assert.equal(t.holds[0].end,1.35)
+  assert.equal(t.holds[0].focus,0)
+  assert.equal(t.pairs,6)
+  assert.equal(t.phrases[1].start,1.35)
 })
 
 test('空隙、未识别段和可能的八度跳变会切断例句',()=>{

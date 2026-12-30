@@ -4,36 +4,64 @@ function profileMedian(values) {
   return x.length ? (x[i] + x[x.length-1-i]) / 2 : null
 }
 
-function profileTrack({duration,coverage,rhythm,events}) {
-  const lengths = [], spacing = [], bins = [0,0,0,0], phrases = [], holds = []
-  let run = [], example = null
+// Keep whole, non-overlapping phrases. A rest or an untracked interval is
+// a hard boundary. A long release relative to the local pulse can close a
+// phrase even when the next attack immediately follows it.
+function segmentPhrases(events) {
+  const phrases = []
+  let run = []
+  function finish() {
+    if (run.length) phrases.push(run)
+    run = []
+  }
   for (const n of events) {
     if (n.pitch === null || n.end-n.start < .119) {
-      run = []
+      finish()
       continue
     }
-    lengths.push(n.end-n.start)
-    if (!example || n.end-n.start > example.end-example.start) example = n
     const last = run.at(-1)
-    if (last && n.start-last.end > .15) run = []
-    if (run.length) {
-      const jump = Math.abs(n.pitch-last.pitch)
-      bins[jump === 0 ? 0 : jump <= 2 ? 1 : jump <= 4 ? 2 : 3]++
-      spacing.push(n.start-last.start)
-      // Avoid chaining across likely octave errors in the listening examples.
-      if (jump > 7) run = []
+    if (last && n.start-last.end > .15) finish()
+    else if (run.length>=3) {
+      const local = profileMedian(run.slice(-6,-1).map(x=>x.end-x.start))
+      const held = last.end-last.start
+      const resolved = last.beats===undefined ? held>=.55 : last.beats>=1
+      if (resolved && held>=1.8*local && held>=.4) finish()
     }
     run.push(n)
-    if (run.length < 4) continue
-    const notes = run.slice(-4), first = notes[0]
-    const steps = notes.slice(1).map((x,i)=>x.pitch-notes[i].pitch)
-    const clip = {start:first.start,end:n.end,steps}
-    if (notes.slice(0,3).every(x=>x.end-x.start<=.350001) && n.end-n.start>=.599999)
-      holds.push({...clip, sustain:n.end-n.start})
-    if (steps.includes(0) || new Set(notes.map(x=>x.pitch)).size < 3) continue
-    // Compare inter-onset proportions independently of absolute tempo and pitch.
-    const fractions = notes.slice(1).map((x,i)=>(x.start-notes[i].start)/(n.start-first.start))
-    phrases.push({...clip,fractions})
+  }
+  finish()
+  return phrases
+}
+
+function profileTrack({duration,coverage,rhythm,events}) {
+  const lengths = [], spacing = [], bins = [0,0,0,0], phrases = [], holds = []
+  const runs = segmentPhrases(events)
+  let example = null
+  for (const notes of runs) {
+    const start = notes[0].start, end = notes.at(-1).end
+    const durations = notes.map(x=>x.end-x.start)
+    lengths.push(...durations)
+    const steps = notes.slice(1).map((x,i)=>{
+      const step = x.pitch-notes[i].pitch, jump = Math.abs(step)
+      bins[jump === 0 ? 0 : jump <= 2 ? 1 : jump <= 4 ? 2 : 3]++
+      spacing.push(x.start-notes[i].start)
+      return step
+    })
+    // A suspect octave jump disqualifies the phrase as an example. Never
+    // trim the offending note and call the remaining fragment a whole phrase.
+    if (steps.some(x=>Math.abs(x)>7)) continue
+    const clip = {start,end,notes,steps}
+    if (!example || notes.length>example.notes.length) example = clip
+    if (notes.length < 4) continue
+    for (let i=3;i<notes.length;i++) {
+      if (durations[i]>=.599999 && durations.slice(i-3,i).every(d=>d<=.350001))
+        holds.push({...clip, focus:i-3, sustain:durations[i]})
+    }
+    if (new Set(notes.map(x=>x.pitch)).size < 3) continue
+    const total = durations.reduce((a,b)=>a+b,0)
+    const fractions = durations.map(d=>d/total)
+    const onsets = notes.slice(1).map((x,i)=>(x.start-notes[i].start)/(notes.at(-1).start-start))
+    phrases.push({...clip,fractions,onsets})
   }
   const pairs = spacing.length
   const segments = rhythm?.segments ?? []
@@ -52,7 +80,12 @@ function profileTrack({duration,coverage,rhythm,events}) {
   const reason = coverage < .15 ? '稳定音高不足 15%' : pairs < 12 ? '连续音程不足 12 组' : ''
   return {duration, coverage, covered, bpm, pairs, reason, count:lengths.length,
     bins:bins.map(n=>n/(pairs||1)), spacing:profileMedian(spacing), length:profileMedian(lengths),
-    holds, phrases, example:example && {start:example.start,end:example.end}}
+    holds, phrases, example, phraseCount:runs.filter(r=>r.length>=4).length}
+}
+
+function phraseDistance(x,y) {
+  const distance = (a,b)=>a.reduce((s,v,i)=>s+Math.abs(v-b[i]),0)/2
+  return Math.max(distance(x.fractions,y.fractions),distance(x.onsets,y.onsets))
 }
 
 function listeningProfile(rows) {
@@ -71,28 +104,31 @@ function listeningProfile(rows) {
       group.get(row).push(p)
     }
   }
-  // Count distinct tracks first. Among tied shapes favour the one whose
-  // strongest cross-track pair has the closest relative attack timing.
+  // Require every counted track to match the same complete reference
+  // phrase, including the release of its last note.
   let motif = null
   for (const group of groups.values()) {
     if (group.size < Math.max(2,motif?.size ?? 0)) continue
-    const byTrack = Array.from(group)
-    let error = Infinity, examples
-    for (let i = 0; i < byTrack.length; i++) {
-      const [a,left] = byTrack[i]
-      for (let j = i+1; j < byTrack.length; j++) {
-        const [b,right] = byTrack[j]
-        for (const x of left) for (const y of right) {
-          const d = x.fractions.reduce((s,f,k)=>s+Math.abs(f-y.fractions[k]),0)/2
-          if (d < error) {
-            error = d
-            examples = [{row:a,clip:x},{row:b,clip:y}]
-          }
+    for (const [row,left] of group) for (const clip of left) {
+      const matches = new Map([[row,[clip]]])
+      let error = Infinity, other
+      for (const [b,right] of group) {
+        if (row===b) continue
+        let best = Infinity, closest
+        for (const y of right) {
+          const d = phraseDistance(clip,y)
+          if (d<best) { best=d; closest=y }
         }
+        if (best>.18) continue
+        matches.set(b,[closest])
+        if (best<error) { error=best; other={row:b,clip:closest} }
       }
+      const size = matches.size, steps = clip.steps
+      if (!other || size<(motif?.size ?? 2)) continue
+      if (motif && size===motif.size && (steps.length<motif.steps.length ||
+          (steps.length===motif.steps.length && error>=motif.error))) continue
+      motif = {size,steps,examples:[{row,clip},other],error,group:matches}
     }
-    if (!motif || group.size > motif.size || error < motif.error)
-      motif = {size:group.size, steps:examples[0].clip.steps, examples, error, group}
   }
   const by = f => valid.slice().sort((a,b)=>f(b.track)-f(a.track))
   const byHolds = by(t=>t.holds.length)
@@ -100,10 +136,10 @@ function listeningProfile(rows) {
     tempoCoverage:duration ? sum(t=>t.covered)/duration : 0,
     tempoCount:sum(t=>Number(t.bpm!==null)),
     smallCount:sum(t=>Number(small(t)>.5)), pairs:sum(t=>t.pairs),
-    spacing:profileMedian(valid.map(r=>r.track.spacing)),
+    phraseCount:sum(t=>t.phraseCount),spacing:profileMedian(valid.map(r=>r.track.spacing)),
     length:profileMedian(valid.map(r=>r.track.length)),
     holds:sum(t=>t.holds.length),holdCount:sum(t=>Number(t.holds.length>0)),
     smooth:by(small)[0], leaps:by(t=>t.bins[3])[0], longest:byHolds[0]}
 }
 
-if (typeof module !== 'undefined') module.exports = {profileTrack,listeningProfile}
+if (typeof module !== 'undefined') module.exports = {profileTrack,listeningProfile,segmentPhrases}

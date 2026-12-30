@@ -69,7 +69,7 @@ async function processAudio({data:{channels, assets, pulses, summaryOnly}}) {
       self.postMessage({vocals,accompaniment,pulses:backingPulses(backing)},accompaniment ? [vocals,accompaniment] : [vocals])
     } else {
       const result = analyzePitch(channels[0], progress => self.postMessage({progress}), pulses !== undefined)
-      const events = transcribe(result)
+      const events = transcribe(result, notes=>estimateRhythm(notes,result.duration,pulses))
       result.rhythm = estimateRhythm(events, result.duration, pulses)
       delete result.levels
       if (summaryOnly) self.postMessage({track:profileTrack({...result,events})})
@@ -82,7 +82,7 @@ async function processAudio({data:{channels, assets, pulses, summaryOnly}}) {
 
 function audioWorker() {
   const code = [createSeparator, separate, pcmWav, analyzePitch, articulate, transcribe,
-    backingPulses, estimateRhythm, profileMedian, profileTrack, processAudio]
+    backingPulses, estimateRhythm, profileMedian, segmentPhrases, profileTrack, processAudio]
     .map(fn => fn.toString()).join('\n') + '\nself.onmessage=processAudio'
   const url = URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
   try { return new Worker(url) } finally { URL.revokeObjectURL(url) }
