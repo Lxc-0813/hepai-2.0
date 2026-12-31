@@ -164,7 +164,7 @@ let stopPreview = ()=>{}
 function renderProfile(root,p,mix) {
   stopPreview()
   const escape = s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-  const name = row=>escape(row.name.replace(/\.[^.]+$/,'').replace(/^0*(\d+) 曲目 \1$/,'曲目 $1') || row.name)
+  const name = row=>escape(row.songId?row.name:row.name.replace(/\.[^.]+$/,'').replace(/^0*(\d+) 曲目 \1$/,'曲目 $1') || row.name)
   const pct = x=>(x*100).toFixed(1)+'%'
   const seconds = x=>x.toFixed(2)+' 秒'
   const count = p.valid.length

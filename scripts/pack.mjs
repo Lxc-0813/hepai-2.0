@@ -9,7 +9,7 @@ const sources = []
 for (const name of ['local/engine.js', 'src/pitch.js', 'src/score.js', 'src/rhythm.js',
   'src/evaluate.js', 'src/separate.js', 'src/arrangement.js', 'src/profile.js', 'src/playlist.js',
   'src/app.js', 'src/profile-view.js', 'src/batch.js', 'src/mapping.js',
-  'src/preferences.js', 'src/preference-panel.js']) {
+  'src/preferences.js', 'src/preference-panel.js', 'src/cloud.js']) {
   const code = (await read(name)).replace(/\r\n?/g, '\n')
   const tag = '<script src="' + name + '"></script>'
   if (!html.includes(tag) || /<\/script/i.test(code)) throw new Error('无法内嵌 ' + name)

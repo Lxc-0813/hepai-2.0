@@ -11,10 +11,15 @@ function songLabel(song) {
 }
 let mapping
 function closeMapping() {
+  const back=mapping?.back
   mapping=null
   field('mapping').hidden=true
   field('mappingRows').replaceChildren()
   field('listAudio').value=''
+  if (back) {
+    field('batch').hidden=false
+    return
+  }
   start.hidden=false
   document.body.classList.remove('busy')
 }
@@ -69,11 +74,12 @@ function renderMapping() {
     const song=manifest.rows[i], pair=pairs[i]
     const line=document.createElement('label')
     const text=document.createElement('span'), meta=document.createElement('small')
-    text.textContent=(i+1)+'. '+songLabel(song)
+    const position=(mapping.indices?.[i] ?? i)+1
+    text.textContent=position+'. '+songLabel(song)
     meta.textContent=[song.album,song.id && 'ID '+song.id,song.status].filter(Boolean).join(' · ')
     text.append(meta)
     const box=document.createElement('select')
-    box.setAttribute('aria-label','第 '+(i+1)+' 项音频')
+    box.setAttribute('aria-label','第 '+position+' 项音频')
     box.add(new Option(pair.ambiguous?'多个候选，请指定版本':'缺少音频 / 暂不配对',-1))
     for (const [k,file] of files.entries()) box.add(new Option(file.name,k))
     box.value=String(pair.file)
@@ -94,6 +100,16 @@ field('confirmed').onchange=renderMapping
 field('saveList').onclick=()=>downloadJson('合拍-曲目清单',mapping.manifest)
 field('analyzeList').onclick=()=>{
   if (!field('confirmed').checked) return
+  if (mapping.back) {
+    const {back,indices,files,pairs}=mapping
+    for (const [i,pair] of pairs.entries()) {
+      if (pair.file<0) continue
+      Object.assign(back.rows[indices[i]],{file:files[pair.file],skipped:'',error:'',source:'local',saved:null})
+    }
+    closeMapping()
+    processPlaylist(back)
+    return
+  }
   const {files,pairs,manifest}=mapping
   const rows=manifest.rows.map((song,index)=>{
     const file=files[pairs[index].file]
@@ -104,6 +120,7 @@ field('analyzeList').onclick=()=>{
   startPlaylist(rows,manifest)
 }
 function showListOutcome(list) {
+  showCloudOutcome(list)
   const m=playlistMetrics(list.manifest,list.rows)
   const fraction=n=>n+'/'+m.total+'（'+(100*n/m.total).toFixed(1)+'%）'
   field('listMetrics').textContent='歌名与 ID 齐全 '+fraction(m.identified)+'　音频可用 '+fraction(m.readable)+
@@ -114,7 +131,8 @@ field('saveOutcome').onclick=()=>{
   const {rows,manifest}=playlist
   const results=manifest.rows.map((song,i)=>{
     const row=rows[i]
-    return {...song,analysis:row.error || row.skipped || row.track.reason || '已完成'}
+    return {...song,...(playlist.cloud?{audioSource:row.duplicate?'duplicate':row.saved || (row.source==='local' && row.file?'local':'missing')}:{}),
+      analysis:row.error || row.skipped || row.track.reason || '已完成'}
   })
   downloadJson('合拍-分析覆盖',{...manifest,metrics:playlistMetrics(manifest,rows),rows:results})
 }

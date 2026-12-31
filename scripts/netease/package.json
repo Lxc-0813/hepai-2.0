@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "dependencies": {
+    "NeteaseCloudMusicApi": "4.34.1",
+    "yun-playlist-downloader": "3.7.0"
+  }
+}

@@ -70,7 +70,7 @@ function showPreferences(list,profile) {
   let pair=[],candidates=[],reading=0
   const current=()=>profile.valid[Number(field('chooseSong').value)]
   const chosen=()=>candidates[Number(field('choosePhrase').value)]
-  const label=row=>row.name.replace(/\.[^.]+$/,'')
+  const label=row=>row.songId?row.name:row.name.replace(/\.[^.]+$/,'')
   const put=(id,text)=>{field(id).textContent=text}
   const pct=v=>(100*v).toFixed(1)+'%'
   const sample=row=>row.choice || row.track.holds[0] || row.track.phrases[0] || row.track.example

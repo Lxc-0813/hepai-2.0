@@ -27,6 +27,21 @@ function batchStep(channels,mix,pulses,signal,update,band) {
 
 async function analyzeFile(row,list,update) {
   const {mix,controller:{signal}} = list
+  if (list.cloud && !row.file) {
+    const prior=list.rows.find(r=>r.track && r.songId===row.songId)
+    if (prior) {
+      row.skipped='与第 '+(prior.index+1)+' 首歌曲 ID 相同'
+      row.duplicate=prior
+      return
+    }
+    update(row.source==='cache'?'正在读取缓存':'正在获取授权音频',0)
+    try {row.file=await cloudFile(list,row)}
+    catch(e) {
+      if (e.unavailable) {row.skipped=e.message;return}
+      throw e
+    }
+    signal.throwIfAborted()
+  }
   if (row.file.size > 80e6) throw Error('文件超过 80 MB')
   update('正在解码',0)
   const bytes = await row.file.arrayBuffer()
@@ -43,6 +58,14 @@ async function analyzeFile(row,list,update) {
   let channels
   try { channels = await decodeChannels(bytes,mix) }
   catch (e) {throw Error(e instanceof RangeError ? e.message : '音频无法解码')}
+  if (list.cloud && row.source!=='local') {
+    const seconds=Number(list.manifest.rows[row.index].duration)/1000
+    const actual=channels[0].length/(mix?44100:12000)
+    if (seconds>0 && actual+Math.max(3,seconds*.03)<seconds) {
+      row.skipped='短于歌单标注时长，疑似片段，请补选完整录音'
+      return
+    }
+  }
   signal.throwIfAborted()
   let pulses,band
   if (mix) {
@@ -65,10 +88,11 @@ async function processPlaylist(list) {
   const {signal} = list.controller
   const pending = list.rows.filter(r=>!r.track && !r.skipped)
   const progress = field('batchProgress')
+  progress.value=0
   field('batchStatus').hidden = progress.hidden = false
   field('listOutcome').hidden = true
   field('saveActions').hidden = field('retryBatch').hidden = field('profileSheet').hidden = true
-  field('leaveBatch').textContent = '取消分析'
+  field('leaveBatch').textContent = list.cloud?'取消任务':'取消分析'
   for (const [i,row] of pending.entries()) {
     row.error = ''
     try {
@@ -96,7 +120,11 @@ async function processPlaylist(list) {
   field('leaveBatch').textContent = '重新选择'
   field('retryBatch').hidden = !list.rows.some(r=>r.error)
   field('saveActions').hidden = !result.valid.length
-  field('profileSheet').hidden = false
+  field('profileSheet').hidden = Boolean(list.cloud && !list.rows.some(r=>r.track))
+  if (field('profileSheet').hidden) {
+    field('profileSheet').replaceChildren()
+    return
+  }
   renderProfile(field('profileSheet'),result,list.mix)
   if (result.valid.length) showPreferences(list,result)
 }
@@ -105,12 +133,12 @@ function loadPlaylist(files) {
   const rows = Array.from(files,(file,index)=>({index,name:file.name,file}))
   startPlaylist(rows)
 }
-function startPlaylist(rows,manifest) {
+function startPlaylist(rows,manifest,cloud=null) {
   if (!rows.length) return
   clearTrack()
   const mix = document.querySelector('[name=mode]:checked').value==='mix'
   if (mix && !window.models) return fail('请使用带人声分离模型的离线版。')
-  playlist = {rows,mix,manifest,controller:new AbortController()}
+  playlist = {rows,mix,manifest,cloud,controller:new AbortController()}
   document.body.classList.add('busy')
   start.hidden = true
   field('batch').hidden = false
@@ -124,6 +152,7 @@ function startPlaylist(rows,manifest) {
 }
 field('leaveBatch').onclick = ()=>{
   playlist.controller.abort()
+  if (playlist.cloud) releaseCloud(playlist.cloud.job)
   clearPreferences()
   stopPreview()
   stopPreview = ()=>{}
@@ -142,7 +171,7 @@ field('many').onchange = ()=>{
 for (const id of ['saveReport','saveClips']) {
   field(id).onclick = async ()=>{
     const current = playlist
-    const actions = [field('saveClips'),field('saveReport'),field('retryBatch')]
+    const actions = [field('saveClips'),field('saveReport'),field('retryBatch'),field('supplement')]
     for (const action of actions) action.disabled = true
     field('batchStatus').hidden = false
     try {

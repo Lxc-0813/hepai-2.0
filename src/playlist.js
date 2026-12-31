@@ -66,25 +66,32 @@ function fileCandidates(rows,files) {
   const index = new Map()
   files.forEach((file,i)=>{
     const key = normalize(file.name.replace(/\.[^.]+$/,''))
-    if (!index.has(key)) index.set(key,[])
-    index.get(key).push(i)
+    if (/\[试听\]$/.test(key)) return
+    // Yun renumbers its output after filtering. Never use that number as
+    // an ID or position. Only strip it from an artist - title filename.
+    const bare=key.replace(/^\d+ - (?=.+ - .+)/,'')
+    for (const candidate of new Set([key,bare])) {
+      if (!index.has(candidate)) index.set(candidate,[])
+      index.get(candidate).push(i)
+    }
   })
+  const owners=new Map()
   const choices=rows.map(r=>{
     const names = r.title ? [r.title] : []
-    if (r.artist && r.title) names.unshift(r.artist+' - '+r.title,r.title+' - '+r.artist)
+    if (r.artist && r.title) {
+      names.unshift(r.artist+' - '+r.title,r.title+' - '+r.artist)
+      if (r.artist.includes(' / ')) names.push(r.artist.split(' / ')[0]+' - '+r.title)
+    }
     if (r.id) names.unshift(r.id)
     const found = new Set(names.flatMap(n=>index.get(normalize(n)) || []))
+    for (const file of found) {
+      if (!owners.has(file)) owners.set(file,new Set())
+      owners.get(file).add(r.id || JSON.stringify([r.title,r.artist,r.version,r.album]))
+    }
     return {file:found.size===1 ? [...found][0] : -1, ambiguous:found.size>1}
   })
   // The opposite ambiguity also matters: one title-only file can fit
   // several editions. Leave them unassigned until someone checks the audio.
-  const owners=new Map()
-  for (const [i,choice] of choices.entries()) {
-    if (choice.file<0) continue
-    const song=rows[i]
-    if (!owners.has(choice.file)) owners.set(choice.file,new Set())
-    owners.get(choice.file).add(song.id || JSON.stringify([song.title,song.artist,song.version,song.album]))
-  }
   return choices.map(c=>c.file>=0 && owners.get(c.file).size>1 ? {file:-1,ambiguous:true} : c)
 }
 

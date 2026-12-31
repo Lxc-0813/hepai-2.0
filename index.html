@@ -111,6 +111,37 @@ select{border:1px solid #cad9ce;border-radius:10px;color:var(--green);font:inher
 #connect{padding:16px 20px;border:1px solid #cedacb;border-radius:18px;flex-wrap:wrap}
 #connect button{background:#164738;color:white}
 #connect small{display:block}
+#cloud{margin:0 0 20px;padding:22px 24px;background:#fff;border:1px solid #cedacb;border-radius:18px}
+#cloud form{margin:12px 0;display:flex;flex-wrap:wrap;gap:10px}
+#cloud input[type=text]{flex:1 1 290px;min-width:0;color:var(--green);font:inherit;background:#f8faf5;border:1px solid #aac1b1;border-radius:12px;padding:10px 14px}
+#cloud label{display:flex;align-items:flex-start;gap:8px;font-size:14px}
+#cloud input[type=checkbox]{margin:5px 0;accent-color:var(--green)}
+#cloud small{display:block;margin-top:5px;overflow-wrap:anywhere}
+#cloudRun,#supplement{background:var(--green);color:white}
+#cloudState{font-size:14px;color:#944023;overflow-wrap:anywhere}
+#cloudState:not(:empty){margin-top:10px}
+body.busy #cloud{display:none}
+#cloudSummary{overflow-wrap:anywhere}
+#cloudHelp{margin-bottom:0}
+#storage{padding-top:18px;border-top:1px solid #d7dfd2;margin-top:24px}
+body.busy #storage{display:none}
+#storage .row{flex-wrap:wrap;gap:10px}
+#storage h2{font-size:17px}
+#storage .toolbar{margin:0;gap:8px}
+#storage .toolbar button{border-color:#d7b8aa;color:#8a3924;background:transparent;padding:7px 14px}
+#storage .toolbar button:hover{background:#fff2e8}
+#storageState{display:block;margin-top:8px;overflow-wrap:anywhere}
+#cleanDialog{padding:24px;border:1px solid #d7dfd2;border-radius:22px;width:min(500px,92vw);color:var(--green);background:#fffffb}
+#cleanDialog::backdrop{background:#0d302666}
+#cleanDialog p{font-size:14px;margin:8px 0}
+#cleanFiles{max-height:35vh;overflow:auto;padding:0;margin:15px 0;list-style:none}
+#cleanFiles li{padding:7px 3px;font-size:13px;overflow-wrap:anywhere;border-bottom:1px solid #e2e9dc}
+#cleanFiles small{display:block;font-size:12px}
+#cleanDialog .toolbar{justify-content:flex-end;margin:18px 0 0}
+#cleanDialog button{padding:8px 16px;font-size:14px}
+#confirmClean{background:#9a3922;color:white;border-color:#9a3922}
+#cleanWarning{color:#944023;overflow-wrap:anywhere}
+@media(max-width:620px){#cloud{padding:16px}#cloudRun{flex:1}#cloud .row{flex-wrap:wrap}}
 body.busy #connect{display:none}
 #quick input{max-width:75%}
 #mapping,#listOutcome,.panel{margin:18px 0;padding:22px;background:white;border:1px solid #d9e1d3;border-radius:18px}
@@ -266,10 +297,37 @@ button.hear[aria-pressed=true]::before{content:"■"}
 <input type="file" id="listFile" accept=".csv,.json,.tsv" hidden>
 </section>
 <div id="status" role="status" aria-live="polite"></div>
+<section id="cloud" aria-labelledby="cloudTitle">
+<div class="row"><h2 id="cloudTitle">网易云歌单</h2><small id="cloudMode">离线版</small></div>
+<p class="note" id="cloudHelp">要粘贴歌单链接并自动分析，请双击项目目录里的「启动合拍.cmd」。已有清单可用上方的 CSV / JSON 入口。</p>
+<div id="cloudControls" hidden>
+<form id="cloudForm">
+<input id="cloudInput" type="text" placeholder="粘贴公开歌单链接、分享文本或歌单 ID" aria-label="网易云歌单链接或 ID" maxlength="2048" required autocomplete="off">
+<button type="submit" id="cloudRun">导入并分析</button><button type="button" id="cloudCancel" hidden>取消</button>
+</form>
+<label><input type="checkbox" id="cloudAllow">自动下载缺少的音频。我确认有权下载、保存和分析这些录音，并遵守平台的下载许可。</label>
+<small>默认只解析清单并读取本机缓存。启用下载后按歌曲 ID 保存到 private/netease/audio，跳过受限和试听曲目。分析沿用上方模式。</small>
+<div role="status" id="cloudState"></div>
+</div>
+</section>
 <section id="connect" class="row">
 <div><h2>双人匹配</h2><small>已有两份偏好摘要？直接比较旋律、节奏和和声。</small></div>
 <button id="openQuick">比较两份摘要　↗</button>
 </section>
+<section id="storage" aria-labelledby="storageTitle" hidden>
+<div class="row"><h2 id="storageTitle">本机文件管理</h2>
+<div class="toolbar"><button id="clearMusic">删除所有下载过的音乐</button>
+<button id="clearReports">删除所有生成的报告</button></div></div>
+<small id="storageState" role="status">删除前会列出文件供你核对。导入的原始录音、歌单清单和偏好摘要会保留。</small>
+</section>
+<dialog id="cleanDialog" aria-labelledby="cleanTitle" aria-describedby="cleanScope">
+<h2 id="cleanTitle"></h2>
+<p id="cleanScope"></p>
+<strong id="cleanTotal"></strong>
+<ul id="cleanFiles"></ul>
+<p id="cleanWarning" role="status"></p>
+<div class="toolbar"><button id="cancelClean" autofocus>取消</button><button id="confirmClean">确认删除</button></div>
+</dialog>
 <section id="quick" hidden class="panel">
 <div class="row"><h2>双人匹配</h2><button id="closeQuick">返回</button></div>
 <p>两人分别在「听歌偏好报告」中分析至少三首歌，展开「双人匹配」保存摘要。选择两份 JSON 即可在本机比较。</p>
@@ -304,7 +362,8 @@ button.hear[aria-pressed=true]::before{content:"■"}
 <div id="batchStatus" role="status"></div>
 <progress id="batchProgress" max="1" aria-label="歌单分析进度"></progress>
 <details id="queueBox"><summary>曲目处理记录</summary><ol id="queue"></ol></details>
-<div id="listOutcome" hidden><p id="listMetrics"></p><button id="saveOutcome">导出清单与分析状态</button></div>
+<div id="listOutcome" hidden><p id="cloudSummary" hidden></p><p id="listMetrics"></p>
+<div class="toolbar"><button id="supplement" hidden>补选本地音频</button><button id="saveOutcome">导出清单与分析状态</button></div></div>
 <div id="preferenceTools" hidden>
 <details class="panel" id="inclusion">
 <summary>核对翻唱和重复版本</summary>
@@ -410,4 +469,5 @@ button.hear[aria-pressed=true]::before{content:"■"}
 <footer>建议使用 WAV、MP3 或浏览器支持的其他音频，单个文件不超过 80 MB、10 分钟。<br>歌曲模式在本机运行 Spleeter。和声、混响和伴奏残留可能影响识别。简谱按实际时间排列，默认 1=C4，未推断拍号与小节。有效帧占比不代表准确率。</footer>
 </main>
 <script src="local/engine.js"></script><script src="src/pitch.js"></script><script src="src/score.js"></script><script src="src/rhythm.js"></script><script src="src/evaluate.js"></script><script src="src/separate.js"></script><script src="src/arrangement.js"></script><script src="src/profile.js"></script><script src="src/playlist.js"></script><script src="src/app.js"></script><script src="src/profile-view.js"></script><script src="src/batch.js"></script><script src="src/mapping.js"></script><script src="src/preferences.js"></script><script src="src/preference-panel.js"></script>
+<script src="src/cloud.js"></script>
 </body></html>
