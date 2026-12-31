@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src file:">
+<title>合拍 · 歌曲结构与高潮候选</title>
+<style>
+*{box-sizing:border-box}
+:root{--green:#114b3d;--ink:#17382e;--muted:#546c61;--line:#d7e1d9;--yellow:#ffed35}
+body{margin:0;color:var(--ink);font:15px/1.6 "Microsoft YaHei",system-ui,sans-serif;background:#f2f4ef;font-variant-numeric:tabular-nums}
+main{max-width:1140px;margin:auto;padding:20px 26px 48px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(22px,3vw,31px);letter-spacing:-.04em}
+h2{font-size:18px}
+small,p,footer{font-size:13px;color:var(--muted)}
+header,.row,.nav,.controls,.legend,.brand,.filters,.tab,.bar{display:flex;align-items:center;gap:10px}
+header,.row,.bar{justify-content:space-between}
+header{margin-bottom:18px}
+.brand{font-size:22px;font-weight:750}
+.brand small{font-weight:500;border-left:1px solid #b8cbbb;padding-left:12px}
+button,select,input{font:inherit;color:inherit;max-width:100%;border:1px solid var(--line);border-radius:9px;padding:7px 12px;min-height:38px;background:white;cursor:pointer}
+button:hover,select:hover{border-color:var(--green);background:#ebf4ed}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #ee8f47;outline-offset:3px}
+button:disabled{cursor:default;opacity:.5}
+button[aria-pressed=true],.primary{background:var(--green);color:white;border-color:var(--green)}
+.primary:hover{background:#246c53}
+#play[aria-pressed=true]{background:var(--yellow);color:#132e20}
+.card{padding:21px 25px;margin-top:14px;border:1px solid var(--line);border-radius:20px;background:white}
+.filters{margin:0 0 8px;flex-wrap:wrap}
+.filters button,.tab button{min-height:34px;font-size:13px;border-radius:20px}
+.nav{margin:12px 0 19px}
+#song{flex:1;min-width:0;font-weight:600}
+#search{width:20%;cursor:text}
+#number{font:600 14px system-ui;white-space:nowrap}
+#current{font-size:14px;color:var(--muted);margin-top:1px}
+#artist{overflow-wrap:anywhere}
+#total{white-space:nowrap}
+#title{overflow-wrap:anywhere}
+#clock{white-space:nowrap;font-family:monospace;font-size:16px;letter-spacing:.01em}
+#timeline{position:relative;margin-top:15px}
+#wave{width:100%;height:67px;display:block;background:#f5f7f3;border-radius:9px 9px 0 0;cursor:pointer}
+#strip{height:38px;display:flex;overflow:hidden;border-radius:0 0 9px 9px}
+#strip{container-type:inline-size}
+#strip button{padding:0;border:none;border-radius:0;flex:none;min-width:0;min-height:0;white-space:nowrap;overflow:hidden;position:relative;color:#fff;font-size:12px;box-shadow:inset -1px 0 0 #fff9}
+#strip button[aria-current=true]{color:#1c281d!important;background:var(--yellow)!important;box-shadow:inset 0 0 0 2px #344632;font-weight:700}
+#strip button:hover{filter:brightness(1.12)}
+@container (max-width:620px){#strip button.compact{font-size:0}}
+#needle{position:absolute;top:-4px;bottom:-3px;width:2px;background:#132e20;pointer-events:none;z-index:2;box-shadow:0 0 0 1px #fff7}
+#needle:before{content:"";position:absolute;border-radius:100%;width:9px;height:9px;top:-4px;left:-3px;background:#132e20}
+#focus{position:absolute;height:67px;top:0;pointer-events:none;background:#ffed3566;border-left:1px solid #71671b;border-right:1px solid #71671b}
+#ticks{display:flex;justify-content:space-between;color:#62766c;font-size:12px;margin-top:4px}
+.legend{flex-wrap:wrap;font-size:12px;color:var(--muted);gap:7px 16px;margin-top:9px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{display:inline-block;border-radius:3px;width:11px;height:11px;margin-right:4px}
+.controls{margin:18px 0 10px;flex-wrap:wrap}
+.controls button,.controls select{font-size:14px}
+#play{min-width:112px}
+#active{font-size:14px;color:var(--green);font-weight:650}
+#status{flex:1;text-align:right}
+#selected{padding:12px 16px;background:#f4f7f2;border-radius:10px;display:grid;gap:3px}
+#compare{color:var(--green);font-weight:600}
+.tab{margin:12px 0 10px;flex-wrap:wrap;gap:6px}
+#choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.choice{padding:15px 16px;display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:9px;border-radius:13px}
+.choice[aria-current=true]{border-color:#216951;background:#f2f8ef;box-shadow:inset 0 0 0 1px #216951}
+.choice strong{font-size:18px}
+.choice .rank{color:#38715f;font-weight:600;font-size:13px}
+.choice b{color:#125440}
+.choice .why{font-size:14px;flex:1}
+.choice .audition{font-size:13px;color:#20634f;border-top:1px solid var(--line);padding-top:9px}
+.choice[aria-current=true] .audition{font-weight:700}
+details summary{cursor:pointer;font-weight:600;font-size:16px}
+#sections{display:flex;flex-direction:column;gap:5px;margin-top:12px}
+#sections button{display:grid;gap:10px;grid-template-columns:34px 80px 142px 1fr;align-items:center;text-align:left;font-size:14px}
+#sections button[aria-current=true]{background:#fff8ab;border-color:#8e8328}
+#sections b{overflow-wrap:anywhere}
+#sections small{min-width:0}
+details p{margin-top:8px}
+footer{margin-top:16px;padding:4px}
+#empty{margin:30px 0;font-size:16px;text-align:center}
+[hidden]{display:none!important}
+@media(max-width:790px){
+  main{padding:15px 14px 40px}.card{padding:18px}
+  #choices{grid-template-columns:1fr}.nav,.row,header{flex-wrap:wrap}
+  #search,#song{flex-basis:100%;width:100%}.nav button{flex:1}
+  #sections button{grid-template-columns:24px 1fr auto;gap:4px}
+  #sections small{grid-column:1/-1}.bar{align-items:flex-start;flex-wrap:wrap}
+  #status{text-align:left;flex-basis:100%}.choice .why{flex:auto}
+  #clock{font-size:14px}.controls{gap:7px}.controls button,.controls select{padding:6px 9px;font-size:13px}
+  .filters,.tab{gap:6px}.filters button,.tab button{padding:5px 9px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#114b3d"/><path d="M8 17v3m5-8v13m5-18v22m5-16v9m5-7v5" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>合拍<small>实验 C　/　歌曲结构</small></div><small id="total"></small></header>
+<div class="filters" id="filters"></div>
+<section class="card">
+<div class="nav"><input type="search" id="search" placeholder="搜索歌曲或歌手" aria-label="搜索歌曲或歌手"><select id="song" aria-label="歌曲"></select><button id="prev">上一首</button><span id="number"></span><button id="next">下一首</button></div>
+<p hidden id="empty">没有符合条件的歌曲。试试清空搜索或切换筛选。</p>
+<div id="player">
+<div class="bar"><div><h1 id="title"></h1><p id="artist"></p></div><span id="clock"></span></div>
+<div id="timeline"><canvas id="wave" width="2000" height="136" aria-label="原曲半秒能量包络，点击定位到对应乐段"></canvas><div id="strip"></div><div id="focus"></div><div id="needle"></div></div>
+<div id="ticks"></div><div id="legend" class="legend"></div>
+<div class="controls"><button id="play" class="primary" aria-pressed="false">▶ 播放本段</button><button id="context">含前后 3 秒</button><button id="chain">连听候选</button><select id="speed" aria-label="播放速度"><option value="1">原速</option><option value=".8">0.8 倍速</option></select><p id="status" role="status">点击彩条可定位并回听原曲</p></div>
+<div id="selected"><span id="active"></span><p id="current"></p></div>
+<audio id="audio" preload="metadata"></audio>
+</div></section>
+<div id="results">
+<section class="card">
+<div class="row"><h2>哪些段落值得再听？</h2><small id="compare"></small></div>
+<div id="modes" class="tab"></div><p id="method"></p>
+<div id="choices"></div>
+</section>
+<details class="card"><summary id="allLabel">全部乐段</summary><div id="sections"></div></details>
+</div>
+<details class="card"><summary>怎样读这次实验</summary>
+<p id="overall"></p>
+<p>All-In-One 的八组 Harmonix 权重预测乐段边界和功能。相邻两个副歌标签可能是同一副歌的前后半段。「未定」指模型给出起止标签。模型不单列预副歌，边界可能偏移。</p>
+<p>候选按整段比较，不做句内切片。默认排序参考主唱的音区、持续高音、曲内重复、响度和配器变化。切换对照只改变排序，保留同一组边界。配器丰富度根据频带分布估计，无法据此数出乐器数量。</p>
+<p>黄色显示当前乐段。模型标签、相对排序和个人听感是三件事。热闹间奏和安静高点的筛选是自动排查线索，尚无独立的高潮标注。「含前后 3 秒」可帮助判断切点是否合适。</p>
+</details>
+<footer>本机报告使用相对路径引用原曲。移动报告或删除音乐缓存后可能无法播放。仅供本地研究。</footer>
+</main>
+<script>
+'use strict'
+const {songs,summary,tags}=/*LOCAL_DATA*/
+const $=id=>document.getElementById(id),audio=$('audio'),put=(id,x)=>$(id).textContent=x
+const fmt=s=>{const t=Math.round(s*10);return Math.floor(t/600)+':'+String(Math.floor(t/10)%60).padStart(2,'0')+'.'+t%10}
+const range=p=>fmt(p.start)+' – '+fmt(p.end)
+const colors={intro:'#51736b',verse:'#3165a1',chorus:'#ad452a',outro:'#626361',inst:'#5e4a96',solo:'#875586',bridge:'#14746b',break:'#865e20',unknown:'#78857c'}
+const quiet=p=>p.loudness<=.35&&p.pitchLift>=3.85
+const busy=p=>p.density>=.68&&['inst','solo'].includes(p.label)
+const changed=s=>s.orders.level[0]!==s.orders.density[0]
+const off=s=>s.orders.independent.length&&s.sections[s.orders.independent[0]].label!=='chorus'
+const filters=[
+  ['全部',()=>true],['首选在副歌外',off],['配器改变首选',changed],
+  ['安静高点',s=>s.orders.independent.some(i=>quiet(s.sections[i]))],
+  ['热闹间奏',s=>s.sections.some(busy)],['未识别副歌',s=>!s.sections.some(p=>p.label==='chorus')]
+]
+const modes={
+ independent:['独立找高点','不按副歌标签加分。人声音区、重复、音量和配器共同决定排序。'],
+ structure:['结构与人声','先看乐段功能、重复和演唱音区，副歌获得额外权重。'],
+ level:['再加响度','保留结构和人声权重，加入这一段相对全曲的音量。'],
+ density:['再加配器','在前一项上加入频带丰富度和相对前段的变化，比较首选有没有改变。']
+}
+let index=0,mode='independent',filter=0,visible=[],active=0,song,run=0,frame,playing=false,queue=[],end=0
+const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
+const btn=(text,fn)=>{const b=make('button',text);b.onclick=fn;return b}
+const mark=p=>{const n=make('i',null,'dot');n.style.background=colors[p.label];return n}
+function stop(message){
+  ++run;cancelAnimationFrame(frame);playing=false;queue=[];audio.pause()
+  $('play').setAttribute('aria-pressed','false');put('play','▶ 播放本段')
+  if(message)put('status',message)
+}
+function clock(t){
+  $('needle').style.left=100*t/song.duration+'%'
+  put('clock',fmt(t)+' / '+fmt(song.duration))
+}
+function select(i){
+  active=i
+  const p=song.sections[i]
+  $('focus').style.left=100*p.start/song.duration+'%'
+  $('focus').style.width=100*(p.end-p.start)/song.duration+'%'
+  document.querySelectorAll('[data-part]').forEach(n=>n.setAttribute('aria-current',String(Number(n.dataset.part)===i)))
+  put('active','第 '+(i+1)+' 段　'+tags[p.label]+'　'+range(p)+'　·　'+(p.end-p.start).toFixed(1)+' 秒'+(p.confidence<.5?'　·　标签存疑':''))
+  put('current',p.reject?'未列入主唱高点候选，'+p.reject+'。':p.reasons.join('，')+'。')
+  clock(p.start)
+}
+async function play(i,extra=0,more=[]){
+  stop()
+  const token=run
+  select(i)
+  queue=more
+  const p=song.sections[i]
+  end=Math.min(song.duration,p.end+extra)
+  playing=true
+  put('play','■ 停止');$('play').setAttribute('aria-pressed','true')
+  put('status',extra?'回听切点前后文':more.length?'接下来还有 '+more.length+' 段':'正在播放原曲')
+  try{
+    audio.currentTime=Math.max(0,p.start-extra)
+    audio.playbackRate=Number($('speed').value)
+    await audio.play()
+    function update(){
+      if(token!==run)return
+      clock(audio.currentTime)
+      if(done())return
+      frame=requestAnimationFrame(update)
+    }
+    update()
+  }catch(e){if(token===run)stop('无法播放，请确认原曲仍在本机缓存中。')}
+}
+function done(){
+  if(!playing||audio.seeking||(!audio.ended&&audio.currentTime<end))return false
+  if(queue.length)play(queue[0],0,queue.slice(1))
+  else stop('本段已结束')
+  return true
+}
+audio.ontimeupdate=audio.onended=done
+$('play').onclick=()=>playing?stop('已停止'):play(active)
+$('context').onclick=()=>play(active,3)
+$('chain').onclick=()=>{const list=song.orders[mode];if(list.length)play(list[0],0,list.slice(1))}
+$('speed').onchange=()=>audio.playbackRate=Number($('speed').value)
+function partButton(p){
+  const b=btn('',()=>play(p.id))
+  b.dataset.part=p.id
+  b.title=tags[p.label]+'　'+range(p)
+  b.setAttribute('aria-label',b.title)
+  return b
+}
+function draw(){
+  const c=$('wave'),g=c.getContext('2d'),v=song.envelope
+  g.clearRect(0,0,c.width,c.height)
+  g.fillStyle='#366655'
+  const w=c.width/v.length
+  v.forEach((a,i)=>{const h=Math.max(2,(a/100)**1.7*146);g.fillRect(i*w,68-h/2,Math.max(1,w*.73),h)})
+  $('strip').replaceChildren(...song.sections.map(p=>{
+    const b=partButton(p)
+    const width=100*(p.end-p.start)/song.duration
+    b.style.width=width+'%';b.style.background=colors[p.label]
+    if(width>5)b.textContent=tags[p.label]
+    if(width<12)b.className='compact'
+    return b
+  }))
+  $('ticks').replaceChildren(...[0,.25,.5,.75,1].map(x=>make('span',fmt(song.duration*x))))
+  const labels=Array.from(new Set(song.sections.map(p=>p.label)))
+  $('legend').replaceChildren(...labels.map(label=>{const n=make('span');n.append(mark({label}),tags[label]);return n}))
+  $('sections').replaceChildren(...song.sections.map(p=>{
+    const b=partButton(p),label=make('b',tags[p.label])
+    label.prepend(mark(p))
+    b.append(make('small',String(p.id+1).padStart(2,'0')),label,make('span',range(p)),
+      make('small',(busy(p)?'配器丰富 · ':'')+(p.reject||p.reasons.slice(0,2).join(' · '))))
+    return b
+  }))
+  put('allLabel','全部 '+song.sections.length+' 个乐段 · 查看时间与筛选依据')
+}
+$('wave').onclick=e=>{
+  const box=e.target.getBoundingClientRect(),t=(e.clientX-box.left)/box.width*song.duration
+  const part=song.sections.find(p=>p.start<=t&&t<p.end)
+  if(part)play(part.id)
+}
+function rank(){
+  const order=song.orders[mode]
+  $('chain').disabled=order.length<2
+  for(const b of $('modes').children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
+  put('method',modes[mode][1])
+  put('compare',changed(song)?'加入配器后，首选从第 '+(song.orders.level[0]+1)+' 段变为第 '+(song.orders.density[0]+1)+' 段':'')
+  $('choices').replaceChildren(...order.map((id,k)=>{
+    const p=song.sections[id],b=partButton(p)
+    b.className='choice'
+    const r=make('span','候选 0'+(k+1)+'　·　第 '+(p.id+1)+' 段','rank')
+    const a=make('strong',tags[p.label]);a.prepend(mark(p))
+    b.append(r,a,make('span',range(p)),make('span',p.reasons.slice(0,3).join(' · '),'why'),make('b','▶ 试听整段　'+(p.end-p.start).toFixed(1)+' 秒','audition'))
+    return b
+  }))
+  if(!order.length)$('choices').append(make('p','主唱证据不足，可按上方时间轴试听。'))
+}
+function load(i){
+  stop('点击彩条可定位并回听原曲')
+  index=i;song=songs[i];audio.src=song.src
+  $('song').value=String(i)
+  put('number',(visible.indexOf(i)+1)+' / '+visible.length)
+  put('title',song.title);put('artist',song.artist)
+  draw();rank()
+  const first=filter===4?song.sections.find(busy)?.id:filter===3?song.orders.independent.find(j=>quiet(song.sections[j])):undefined
+  select(first??song.orders[mode][0]??0)
+}
+function filterSongs(){
+  stop()
+  const query=$('search').value.toLowerCase().trim()
+  visible=songs.flatMap((s,i)=>filters[filter][1](s)&&(s.title+' '+s.artist).toLowerCase().includes(query)?[i]:[])
+  $('song').replaceChildren(...visible.map(i=>new Option(String(i+1).padStart(2,'0')+'　'+songs[i].title+'　'+songs[i].artist,i)))
+  $('empty').hidden=!!visible.length
+  $('results').hidden=$('player').hidden=!visible.length
+  $('prev').disabled=$('next').disabled=visible.length<2
+  if(visible.length)load(visible.includes(index)?index:visible[0])
+  else put('number','0 / 0')
+  Array.from($('filters').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===filter)))
+}
+filters.forEach(([label,fn],i)=>$('filters').append(btn(label+' '+songs.filter(fn).length,()=>{
+  filter=i;$('search').value='';mode=i===2?'density':'independent';filterSongs()
+})))
+for(const [id,[title]] of Object.entries(modes)){
+  const b=btn(title,()=>{stop('已切换排序');mode=id;rank();select(song.orders[id][0]??0)})
+  b.dataset.mode=id;$('modes').append(b)
+}
+$('search').oninput=filterSongs
+$('song').onchange=e=>load(Number(e.target.value))
+$('prev').onclick=()=>load(visible[(visible.indexOf(index)+visible.length-1)%visible.length])
+$('next').onclick=()=>load(visible[(visible.indexOf(index)+1)%visible.length])
+put('total',summary.tracks+' 首　·　'+summary.sections+' 个乐段　·　'+summary.candidates+' 个候选')
+put('overall',summary.chorusTracks+' 首歌识别到副歌。未给副歌加分时，首选位于副歌的有 '+(summary.top.independent.chorus||0)+' 首。加入配器信息后，有 '+summary.changed+' 首的首选与只加响度时不同。')
+filterSongs()
+</script></body></html>
