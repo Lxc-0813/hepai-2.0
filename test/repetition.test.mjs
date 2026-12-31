@@ -93,3 +93,55 @@ test('B · 未选中该位置时，旧短句仍可在同一连续演唱中放宽
   assert.deepEqual(extended.notes.slice(extended.focus,extended.focus+extended.focusLength),core.notes)
   assert.equal(listeningContext({contextNotes:[...core.notes,...shift(arch,11,0)]},core),core)
 })
+
+import {compareAnchors,skeletonGroups} from '../src/profile.js'
+function decorated(pitches,extras,scale=1,shift=0) {
+  const notes=[], anchors=[]
+  pitches.forEach((pitch,i)=>{
+    const start=i*1.28
+    anchors.push(notes.length)
+    notes.push({start,end:start+.84,pitch:pitch+shift})
+    for(let k=0;k<(extras[i] || 0);k++) {
+      const t=start+.86+k*.18
+      notes.push({start:t,end:t+.15,pitch:74-k+shift})
+    }
+  })
+  for(const n of notes){ n.start*=scale;n.end*=scale }
+  return {anchors,clip:repetitionPhrases(notes)[0]}
+}
+const rowFor=(clip,title)=>({title,track:{passages:[clip]}})
+test('骨架 · 1、3 音能检索，2、4 音可变，仅两个锚点是弱证据',()=>{
+  const {clip:x}=decorated([57,63,65],[1,1],1.1)
+  const y=structuredClone(x)
+  y.notes[1].pitch-=6
+  y.notes[3].pitch+=2
+  assert.equal(compareAnchors(x,[0,2],y,[0,2]).weak,true)
+  assert.equal(compareAnchors(x,[0,2,4],y,[0,2,4]).skipped,4)
+  y.notes[2].end-=.61
+  assert.equal(compareAnchors(x,[0,2],y,[0,2]),null)
+})
+test('骨架 · 五个锚点跨移调与变速，装饰音可增减，完整保留两套原始索引',()=>{
+  const pitches=[55,60,64,59,57]
+  const a=decorated(pitches,[1,0,2,0]), b=decorated(pitches,[0,1,0,1],1.13,4)
+  const row=rowFor(a.clip,'甲'), peer=rowFor(b.clip,'乙')
+  const [g]=skeletonGroups([row,peer,rowFor(b.clip,'乙 (Live)'),rowFor(b.clip,'丙')])
+  assert.equal(g.size,3)
+  assert.equal(g.skipped,5)
+  assert.deepEqual(g.examples.map(x=>x.clip.anchors),[a.anchors,b.anchors])
+  assert.deepEqual(skeletonGroups([row,rowFor(b.clip,'甲（另版）')]),[])
+  assert.deepEqual(skeletonGroups([row,{...peer,omitted:true}]),[])
+})
+test('骨架 · 不允许通配强音、无限跳音、错间隔或仅同和声',()=>{
+  const {clip:x,anchors:a}=decorated([55,62,64,59],[1,0,1])
+  const y=structuredClone(x)
+  y.salience[1]=.9
+  assert.equal(compareAnchors(x,a,y,a),null)
+  assert.equal(compareAnchors(x,[0,5],x,[0,5]),null)
+  y.salience[1]=.1
+  y.notes[2].pitch++
+  assert.equal(compareAnchors(x,a,y,a),null)
+  y.notes[2].pitch--
+  y.notes[2].start+=.48
+  y.notes[2].end+=.48
+  assert.equal(compareAnchors(x,a,y,a),null)
+})
