@@ -18,7 +18,9 @@ node scripts/contour.mjs ../测试用例 --limit 64 --full
 - **两两匹配**　打开 `private/d64/index.html` 按歌名搜索。两个匹配页面都需要保留原始音频目录。
 - **对照盲听**　若要盲测，请先打开 `private/d64/branch-d.html`，分别评价相似感与句界自然度，完成后再查看曲线和排名。
 
-小批量试用可运行 `node scripts/contour.mjs ../测试用例`，默认处理前 6 首并生成 `private/branch-d.html`。[实验方法与复现步骤](docs/BRANCH-D.md) · [main 报告的候选召回与重排提案](docs/MELODY.md#main-报告的候选召回与重排)
+小批量试用可运行 `node scripts/contour.mjs ../测试用例`，默认处理前 6 首并生成 `private/branch-d.html`。[实验方法与复现步骤](docs/BRANCH-D.md)
+
+- [ ] **D 改进 TODO**　在曲线匹配结果上试验[多因素重排](docs/BRANCH-D.md#todo-多因素重排)。[main 的多方案组合方式](docs/MELODY.md#main-报告的方案选择)待定。
 
 ---
 
