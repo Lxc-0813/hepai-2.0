@@ -178,7 +178,36 @@ function repetitionPhrases(events, rhythm, chroma) {
   }
   windows.sort((x,y)=>y.rank-x.rank || x.start-y.start)
   const taken=[], selected=[]
-  const clip=x=>({start:x.start,end:x.end,notes:notes.slice(x.a,x.b),metered:x.metered})
+  // Estimate the local triad only when its chroma evidence is unambiguous.
+  // A chord tone gets a small bonus. Non-chord tones may be anchors too.
+  function chordTone(n) {
+    const frame=chroma?.[Math.floor(n.start+n.end)]
+    if (!frame) return false
+    let top=0, second=0, hit=false
+    for(let root=0;root<12;root++) for(const third of [3,4]) {
+      const triad=[root,(root+third)%12,(root+7)%12]
+      const values=triad.map(i=>frame[i]), mass=values[0]+values[1]+values[2]
+      if (mass>top) {
+        second=top
+        top=mass
+        hit=Math.min(...values)>=.065 && triad.includes(n.pitch%12)
+      } else second=Math.max(second,mass)
+    }
+    return hit && top>=.45 && top-second>=.045
+  }
+  function clip(x) {
+    const ns=notes.slice(x.a,x.b)
+    const times=ns.map(n=>n.end-n.start).sort((a,b)=>a-b)
+    const unit=Math.max(.22,times[times.length>>1])
+    const salience=ns.map((n,i)=>{
+      const d=n.end-n.start, k=beatAt(n.start)
+      const beat=Math.min(n.start-(beats[k-1] ?? -Infinity),(beats[k] ?? Infinity)-n.start)<.085
+      const turn=(n.pitch-ns[i-1]?.pitch)*(n.pitch-ns[i+1]?.pitch)>0
+      return Math.min(1,.42*Math.min(1,d/(1.5*unit))+.26*Math.min(1,d/.58)+
+        (beat ? .13 : 0)+(turn ? .08 : 0)+(chordTone(n) ? .11 : 0))
+    })
+    return {start:x.start,end:x.end,notes:ns,metered:x.metered,salience}
+  }
   for (const x of windows) {
     if (taken.some(y=>overlap(x,y))) continue
     const peers=x.links.filter(p=>!taken.some(y=>overlap(p.y,y)))
@@ -331,6 +360,115 @@ function samplePhrasePairs(valid,random=Math.random) {
   return result
 }
 
+// Each side picks its own indices. Only the anchors share a pitch and
+// timing constraint. Preserve every intervening note in the audio and score.
+function compareAnchors(x,ix,y,iy) {
+  const n=ix.length
+  if (n<2 || n!==iy.length) return null
+  const a=x.notes, b=y.notes
+  const span=(notes,ids)=>notes[ids.at(-1)].start-notes[ids[0]].start
+  const left=span(a,ix), right=span(b,iy), ratio=right/left
+  if (!(ratio>=.65 && ratio<=1.54)) return null
+  const shift=b[iy[0]].pitch-a[ix[0]].pitch
+  let timing=0, duration=0, skipped=0
+  for (let k=0;k<n;k++) {
+    const p=a[ix[k]], q=b[iy[k]]
+    if (q.pitch-p.pitch!==shift) return null
+    const d=Math.abs(Math.log((q.end-q.start)/(ratio*(p.end-p.start))))
+    if (!(d<=.69)) return null
+    duration+=d
+    if (!k) continue
+    const gap=p.start-a[ix[k-1]].start, other=q.start-b[iy[k-1]].start
+    const error=Math.abs(Math.log(other/(gap*ratio)))
+    if (!(gap>0 && other>0 && error<=.34)) return null
+    timing+=error
+    for (const [clip,ids] of [[x,ix],[y,iy]]) {
+      const i=ids[k-1], j=ids[k]
+      if (j-i>4) return null
+      let fill=0
+      for (let m=i+1;m<j;m++) {
+        const note=clip.notes[m]
+        if (clip.salience?.[m]>=.68) return null
+        fill+=note.end-note.start
+        skipped++
+      }
+      if (fill>.50*(clip.notes[j].start-clip.notes[i].start)) return null
+    }
+  }
+  const pitches=ix.map(i=>a[i].pitch)
+  const weak=n<3 || Math.min(left,right)<2.4 || new Set(pitches).size<3 ||
+    Math.max(...pitches)-Math.min(...pitches)<4
+  const similarity=1-.48*timing/(n-1)-.34*duration/n-.06*skipped/(2*n)
+  return {weak,similarity,shift,ratio,skipped}
+}
+
+// A three-anchor index retrieves candidates. Extend to the longest consistent
+// sequence instead of displaying the index key as the match. Never chain
+// A~B~C into an unsupported A~C claim. Bound stale postings for large lists.
+function skeletonGroups(rows,limit=10) {
+  const index=new Map(), groups=new Map()
+  // Conservative title heuristic for alternate versions. Leave unidentified
+  // local files distinct. Never infer the work from a melodic match itself.
+  const work=row=>row.workId || (row.title || row.name || '').normalize('NFKC').toLowerCase()
+    .split(' · ')[0].replace(/\.[a-z0-9]{2,5}$/i,'').replace(/\s*\([^()]*\)\s*$/,'').trim()
+  const works=new Map(rows.map(row=>[row,work(row) || row]))
+  for (const [r,row] of rows.entries()) {
+    if (row.omitted || row.track?.reason) continue
+    for (const [c,clip] of (row.track?.passages || []).entries()) {
+      const seen=new Set()
+      for (const threshold of [.68,.58,.49,.40,.32,.23]) {
+        const ids=clip.notes.map((_,i)=>i).filter(i=>clip.salience?.[i]>=threshold)
+        if (ids.length<3 || seen.has(ids.join())) continue
+        seen.add(ids.join())
+        for (let i=0;i+2<ids.length;i++) {
+          const pitch=k=>clip.notes[ids[i+k]].pitch
+          const key=(pitch(1)-pitch(0))+','+(pitch(2)-pitch(1))
+          if (key==='0,0') continue
+          if (!index.has(key)) index.set(key,[])
+          const bucket=index.get(key)
+          for (const ref of bucket) {
+            if (works.get(ref.row)===works.get(row)) continue
+            const x=ref.clip, a=ref.ids, j=ref.i
+            let best
+            for(let n=3;i+n<=ids.length && j+n<=a.length;n++) {
+              if (pitch(n-1)-pitch(0)!==x.notes[a[j+n-1]].pitch-x.notes[a[j]].pitch) break
+              const ix=a.slice(j,j+n), iy=ids.slice(i,i+n)
+              const m=compareAnchors(x,ix,clip,iy)
+              if (!m || m.weak || m.similarity<.82) continue
+              best={...m,ix,iy}
+            }
+            if (!best) continue
+            const id=ref.id+':'+best.ix.join()
+            if (!groups.has(id)) groups.set(id,{ref,ix:best.ix,peers:new Map()})
+            const g=groups.get(id)
+            if ((g.peers.get(works.get(row))?.similarity ?? 0)<best.similarity)
+              g.peers.set(works.get(row),{...best,row,clip})
+          }
+          bucket.push({id:r+'-'+c,row,clip,ids,i})
+          if (bucket.length>200) bucket.shift()
+        }
+      }
+    }
+  }
+  const result=[], used=new Set()
+  for (const g of groups.values()) {
+    const peers=[...g.peers.values()]
+    g.best=peers.sort((a,b)=>b.similarity-a.similarity)[0]
+    g.rank=g.best.similarity+.18*Math.min(7,g.ix.length)+.075*Math.log2(peers.length)
+      -.008*g.best.skipped+(g.best.skipped ? .10 : 0)+(g.ref.clip.repeats?.length && g.best.clip.repeats?.length ? .04 : 0)
+  }
+  for (const {ref,ix,peers,best} of [...groups.values()].sort((a,b)=>b.rank-a.rank)) {
+    if (used.has(ref.clip) || used.has(best.clip)) continue
+    const example=(r,ids)=>({row:r.row,clip:{...r.clip,anchors:ids,focus:ids[0]}})
+    result.push({size:1+peers.size,similarity:best.similarity,skipped:best.skipped,
+      examples:[example(ref,ix),example(best,best.iy)]})
+    used.add(ref.clip)
+    used.add(best.clip)
+    if (result.length>=limit) break
+  }
+  return result
+}
+
 function listeningProfile(rows) {
   const valid = rows.filter(r=>r.track && !r.track.reason && !r.omitted)
   const sum = f => valid.reduce((v,r)=>v+f(r.track),0)
@@ -366,7 +504,7 @@ function listeningProfile(rows) {
   }
   const by = f => valid.slice().sort((a,b)=>f(b.track)-f(a.track))
   const byHolds = by(t=>t.holds.length)
-  return {rows,valid,duration,meanBins,motif,
+  return {rows,valid,duration,meanBins,motif,skeletons:skeletonGroups(valid),
     tempoCoverage:duration ? sum(t=>t.covered)/duration : 0,
     tempoCount:sum(t=>Number(t.bpm!==null)),
     smallCount:sum(t=>Number(small(t)>.5)), pairs:sum(t=>t.pairs),
@@ -376,4 +514,4 @@ function listeningProfile(rows) {
     smooth:by(small)[0], leaps:by(t=>t.bins[3])[0], longest:byHolds[0]}
 }
 
-if (typeof module !== 'undefined') module.exports = {repetitionPhrases,listeningContext,profileTrack,listeningProfile,segmentPhrases,samplePhrasePairs}
+if (typeof module !== 'undefined') module.exports = {compareAnchors,skeletonGroups,repetitionPhrases,listeningContext,profileTrack,listeningProfile,segmentPhrases,samplePhrasePairs}

@@ -137,14 +137,18 @@ function showPreferences(list,profile) {
       phraseExample(x.row,listeningContext(x.row.track,x.clip),i?'B':'A',true)).join('') : ''
   }
   bind('drawExamples','click',()=>{
-    audit=samplePhrasePairs(profile.valid)
+    audit=profile.skeletons?.length ? profile.skeletons.slice() : samplePhrasePairs(profile.valid)
+    for (let i=audit.length-1;i>0;i--) {
+      const j=Math.floor(Math.random()*(i+1))
+      ;[audit[i],audit[j]]=[audit[j],audit[i]]
+    }
     records=[]
     reviewNext()
   })
   bind('auditVote','click',e=>{
     const result=e.target.dataset.result, entry=audit[records.length]
     if (!result || !entry) return
-    records.push({result,phrases:entry.examples.map(({row,clip})=>({name:row.name,start:clip.start,end:clip.end}))})
+    records.push({result,mode:entry.examples[0].clip.anchors?'skeleton':'exact',phrases:entry.examples.map(({row,clip})=>({name:row.name,start:clip.start,end:clip.end,anchors:clip.anchors}))})
     reviewNext()
   })
   bind('saveAudit','click',()=>downloadJson('合拍-乐句核听',records))

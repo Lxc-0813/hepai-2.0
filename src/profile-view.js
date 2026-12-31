@@ -112,9 +112,10 @@ function phraseNotation(clip,relative) {
     const {symbol,octave} = numberLabel(n.pitch,base-60)
     const dots = '•'.repeat(Math.abs(octave))
     const value = n.end-n.start
-    const featured = i>=clip.focus && i<clip.focus+(clip.focusLength ?? 4)
+    const idx=clip.anchors?.indexOf(i)
+    const featured = clip.anchors ? idx>=0 : i>=clip.focus && i<clip.focus+(clip.focusLength ?? 4)
     const aligned = relative && (clip.focus==null || featured) ?
-      ' data-match="'+(i-(clip.focus ?? 0))+'"' : ''
+      ' data-match="'+(idx ?? (i-(clip.focus ?? 0)))+'"' : ''
     const title = '第 '+(i+1)+' 音 · '+symbol+(octave?' '+(octave>0?'高':'低')+Math.abs(octave)+' 个八度':'')+
       ' · '+value.toFixed(2)+' 秒'+(n.beats!==undefined?' · 约 '+n.beats.toFixed(2)+' 拍':'')
     return '<span class="tone'+(featured?' featured':'')+'"'+aligned+' data-start="'+(n.start-clip.start)+
@@ -226,6 +227,16 @@ function renderProfile(root,p,mix) {
     '<p>前三个音各不超过 0.35 秒，第四个音至少 0.60 秒。'+name(p.longest)+' 中找到 '+p.longest.track.holds.length+
     ' 处，浅绿标出的第四音约 '+seconds(longest.sustain)+'。</p>'+replay(p.longest,longest,name(p.longest))+'</div>' :
     '<p>没有检出连续三个短音接长音的片段。</p>'
+  const skeleton='<section class="piece"><h2>跨曲对照 · 骨架音与装饰音</h2>'+
+    '<p>对齐骨架音的相对音高、起音间隔和持续时值。允许中间的音增减或改变。匹配分用于排序，无法推断喜好。</p>'+
+    (p.skeletons?.slice(0,5).map((g,i)=>{
+      const n=g.examples[0].clip.anchors.length
+      return '<div class="motif"><div><h3>候选 '+(i+1)+' · '+n+' 个骨架音</h3><p>'+
+        g.size+' 首支持，示例之间共跳过 '+g.skipped+' 个音。'+(n===3?'短线索，需核听。':'')+
+        '</p></div><div>示例匹配分 '+Math.round(100*g.similarity)+' / 100</div>'+
+        '<div class="comparison"><p>首个骨架音记作 1，浅绿标出对应音。其余音保留原声，回放时不做跨曲连线。</p>'+
+        g.examples.map(({row,clip})=>phraseExample(row,clip,name(row),true)).join('')+'</div></div>'
+    }).join('') || '<p>未找到超过筛选门槛的跨曲骨架。</p>')+'</section>'
   const supported=p.valid.filter(r=>r.track.passages[0]?.repeats.length)
   const candidates=p.valid.reduce((n,r)=>n+r.track.passages.length,0)
   const examples=supported.slice().sort((a,b)=>b.track.passages[0].repeats[0].similarity-
@@ -255,7 +266,7 @@ function renderProfile(root,p,mix) {
   root.innerHTML = '<section class="cover"><div class="kicker">合拍　 /　我的听歌偏好</div><h1>'+heading+'</h1><p>'+intro+
     '</p><div class="stats">'+[['计入歌曲',count+' / '+p.rows.length+' 首'],['音频总时长',clock(Math.round(p.duration))],['相邻音程',p.pairs.toLocaleString('zh-CN')+' 组']].map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')+'</div></section>'+
     '<label class="rateLine">下次回听速度 <select id="replayRate"><option value="1">原速</option><option value=".8">0.8 ×</option><option value=".65">0.65 ×</option></select></label>'+
-    section+'<section class="piece"><h2><em>01</em>旋律习惯</h2><div class="movement"><div><strong class="big">'+pct(small)+'</strong><h3>保持同音，或移动一两个半音</h3><p>'+
+    skeleton+section+'<section class="piece"><h2><em>01</em>旋律习惯</h2><div class="movement"><div><strong class="big">'+pct(small)+'</strong><h3>保持同音，或移动一两个半音</h3><p>'+
     (count>1 ? name(p.smooth)+' 里这个比例最高，达到 '+pct(p.smooth.track.bins[0]+p.smooth.track.bins[1])+'。'+
     (p.leaps.track.bins[3] ? name(p.leaps)+' 里跨度至少 5 个半音的比例最高，约 '+pct(p.leaps.track.bins[3])+'。多声部可能放大这个数字。' : '') : '只比较同一段连续发声里的相邻音。')+
     '</p></div><div>'+chart+'</div></div><p class="subtle">识别到 '+p.phraseCount+' 个至少含四音的候选乐句。简谱上下点表示八度，数字下方为实际秒数，横条按句内最长音缩放。</p><details><summary>原算法对照 · 跨曲短句</summary>'+motif+'</details></section>'+
