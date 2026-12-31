@@ -6,6 +6,8 @@
 
 **接手提示**　仅在 `exp/phrase-d-contour` 开发。优先用 Mac 串行小批量验证本地授权音频，复用可用缓存。音频、缓存和私人报告留在本机。详见[总体计划](docs/MELODY.md)和[B 版试听记录](https://github.com/Lxc-0813/hepai-2.0/blob/exp/phrase-b-repetition/docs/BRANCH-B.md#2027-01-01-首轮试听记录)。
 
+**试用实验 D**　已有本机分离模型、FFmpeg 和授权的 `../测试用例/audio/*.mp3` 时，运行 `node scripts/contour.mjs ../测试用例`，用 Chrome 打开 `private/branch-d.html`。默认串行处理前 6 首。盲听后可查看双侧原曲时间与同步曲线，导出分开记录的相似感和句界评价。[实验方法、结果与复现步骤](docs/BRANCH-D.md)
+
 **歌单零交集，旋律也合拍。**
 
 两个人的红心歌单一首都没撞上，却可能喜欢着同一种旋律。

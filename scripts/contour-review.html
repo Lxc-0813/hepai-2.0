@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src data:">
+<title>合拍 · 旋律曲线盲听</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f5ef;color:#153b36;font:16px/1.55 system-ui,sans-serif;margin:0}
+main{max-width:870px;margin:auto;padding:26px 18px}header,footer,.bar,.row,.choices{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer,.row{justify-content:space-between}header{border-bottom:1px solid #cad6d0;padding-bottom:14px}
+b{font-weight:660}small,p,#status{color:#516b65;font-size:14px}h1{margin:24px 0 5px;font-size:clamp(22px,4vw,30px)}
+p{margin:6px 0 16px}button,select{font:inherit;font-size:15px;color:inherit;background:#fff;border:1px solid #c3d1ca;padding:8px 13px;border-radius:9px;cursor:pointer}
+button:hover{border-color:#167467}button:disabled{opacity:.42;cursor:default}
+button.main,button[aria-pressed=true]{background:#106857;color:white;border-color:#106857}
+section{background:white;border:1px solid #dbe3dc;padding:16px 18px;border-radius:14px;margin:12px 0}
+.row b{min-width:62px}.row label{margin-left:auto;font-size:14px}.row select{margin-left:6px}
+input{accent-color:#157463;width:100%;margin:10px 0 0;cursor:pointer}svg{display:block;width:100%;height:94px;margin-top:6px;background:#fafbf8;border-radius:8px}
+footer{margin:16px 0}.choices{margin:10px 0}.note{margin-top:10px;display:block}
+#status{min-height:23px}.brand{letter-spacing:.1em}.label{font-weight:650;color:#b75322}
+@media(max-width:540px){main{padding:15px 12px}.row label{width:100%;display:flex;align-items:center;justify-content:space-between}section{padding:13px}.choices button{flex:1;white-space:nowrap}button,select{padding:7px 10px}}
+</style>
+<main>
+<header><b class="brand">合拍　／　实验 D</b><span id="progress"></span>
+<div class="bar"><button id="reveal">直接查看匹配</button><button id="save">导出记录</button></div></header>
+<h1 id="question"></h1><p id="hint"></p>
+<div class="bar"><button id="sequence" class="main">▶ 顺序播放</button>
+<button id="stop">停止</button>
+<label>速度 <select id="rate"><option value=".75">0.75×</option><option selected value="1">1×</option><option value="1.25">1.25×</option></select></label></div>
+<div id="clips"></div><section id="vote"></section>
+<footer><button id="prev">上一题</button><span id="status" role="status"></span><button id="next" class="main">下一题</button></footer>
+<small>仅在本机播放和记录。刷新或关闭前请导出反馈。报告含原曲片段，请勿外传。</small>
+</main>
+<script>
+const data=/*RESULTS*/null
+const $=id=>document.getElementById(id)
+const trials=data.trials, labels=['参考','A','B']
+const similarity=['A 更像','B 更像','都像','都不像','难判断']
+const boundaries=['自然','跨句','开头截断','结尾截断','两端截断','难判断']
+const answers=trials.map(()=>({similarity:null,boundaries:[null,null,null],plays:[]}))
+const complete=a=>a.similarity && a.boundaries.every(Boolean)
+let index=0,review=false,active=null,frame=0
+let clips=[],players=[],sliders=[],cursors=[]
+const seconds=t=>t.toFixed(2)+' s'
+function element(parent,tag,text) {
+  const el=document.createElement(tag)
+  if (text!=null) el.textContent=text
+  parent.append(el)
+  return el
+}
+function progress() {
+  const done=answers.filter(complete).length
+  $('progress').textContent='第 '+(index+1)+' / '+trials.length+' 题　'+(review?'已揭晓':'完成 '+done+' 题')
+  $('prev').disabled=index===0
+  $('next').disabled=review && index===trials.length-1
+  $('next').textContent=index<trials.length-1?'下一题':review?'已到最后一题':done===trials.length?'揭晓结果':'继续未答题'
+  $('reveal').hidden=review
+  $('reveal').textContent=done===trials.length?'揭晓结果':'直接查看匹配'
+}
+function stop() {
+  cancelAnimationFrame(frame)
+  if (active!==null) {
+    const audio=players[active]
+    audio.onended=null
+    audio.pause()
+    active=null
+  }
+}
+function locate(k,local) {
+  sliders[k].value=local
+  if (!review) return
+  cursors.forEach(c=>{if (c) c.style.display='none'})
+  const time=clips[k].playStart+local
+  $('status').textContent=labels[k]+' · 原曲 '+seconds(time)
+  if (!cursors[k] || time<clips[k].start || time>=clips[k].end) return
+  const path=trials[index].path, side=k===0?0:1
+  const i=path.findIndex(p=>p[side]>time)
+  if (i<1) return
+  const p=path[i-1],q=path[i],f=(time-p[side])/(q[side]-p[side])
+  for (const [s,j] of [0,1+trials[index].answer].entries()) {
+    const t=p[s]+f*(q[s]-p[s]), clip=clips[j]
+    const x=720*(t-clip.playStart)/(clip.playEnd-clip.playStart)
+    const cursor=cursors[j]
+    cursor.setAttribute('x1',x)
+    cursor.setAttribute('x2',x)
+    cursor.style.display=''
+  }
+}
+function play(k,chain=false,from=0) {
+  stop()
+  const audio=players[k]
+  active=k
+  audio.playbackRate=Number($('rate').value)
+  audio.currentTime=from
+  $('status').textContent='正在播放 '+labels[k]
+  const entry={clip:labels[k],from,rate:audio.playbackRate,review}
+  answers[index].plays.push(entry)
+  audio.onended=()=>{
+    stop()
+    locate(k,0)
+    $('status').textContent=''
+    if (chain && k<2) play(k+1,true)
+  }
+  function tick() {
+    if (audio!==players[active]) return
+    locate(k,audio.currentTime)
+    frame=requestAnimationFrame(tick)
+  }
+  audio.play().then(tick).catch(err=>{
+    if (err.name!=='AbortError') $('status').textContent='播放失败，请在桌面 Chrome 打开'
+  })
+}
+function plot(parent,c,k,lo,hi) {
+  const ns='http://www.w3.org/2000/svg'
+  const svg=document.createElementNS(ns,'svg')
+  svg.setAttribute('viewBox','0 0 720 100')
+  svg.setAttribute('preserveAspectRatio','none')
+  parent.append(svg)
+  function draw(tag,attrs) {
+    const el=document.createElementNS(ns,tag)
+    for (const key in attrs) el.setAttribute(key,attrs[key])
+    svg.append(el)
+    return el
+  }
+  const x=t=>720*(t-c.playStart)/(c.playEnd-c.playStart)
+  const y=p=>90-80*(p-(k?trials[index].shift:0)-lo)/(hi-lo)
+  draw('rect',{x:x(c.start),y:0,width:x(c.end)-x(c.start),height:100,fill:'#def2e7'})
+  for (const col of [1,2]) draw('polyline',{
+    points:c.curve.map(p=>x(p[0])+','+y(p[col])).join(' '),fill:'none',
+    stroke:col===1?'#7ab59c':'#085b50','stroke-width':col===1?1.8:3
+  })
+  cursors[k]=draw('line',{y1:0,y2:100,stroke:'#e46327','stroke-width':4,style:'display:none'})
+}
+function render() {
+  stop()
+  $('status').textContent=''
+  progress()
+  const t=trials[index],a=answers[index]
+  clips=[t.clips[0],t.control,t.control]
+  clips[t.answer+1]=t.clips[1]
+  players=[];sliders=[];cursors=[]
+  $('question').textContent=review?'曲线候选是 '+labels[t.answer+1]:'哪一段和参考的旋律起伏更像？'
+  $('hint').textContent=review?'绿色为匹配区，浅线和深线表示两种平滑尺度。两图已移调对齐，橙线随播放或拖动标出对应位置。':'先听参考，再听 A 和 B。尽量忽略音色和歌词。另请判断每段开头和结尾听起来是否自然。'
+  $('sequence').textContent=review?'▶ 连听三段':'▶ 参考 → A → B'
+  $('clips').replaceChildren()
+  const pitches=t.clips.flatMap((c,s)=>c.curve.flatMap(p=>[p[1]-s*t.shift,p[2]-s*t.shift]))
+  for (const [k,c] of clips.entries()) {
+    const section=element($('clips'),'section')
+    const row=element(section,'div')
+    row.className='row'
+    element(row,'b',labels[k])
+    element(row,'button','▶ 播放').onclick=()=>play(k)
+    if (k>0) element(row,'button','参考 → '+labels[k]).onclick=()=>{
+      play(0)
+      players[0].onended=()=>{locate(0,0);play(k)}
+    }
+    const label=element(row,'label','句界')
+    const select=element(label,'select')
+    select.add(new Option('请选择',''))
+    for (const b of boundaries) select.add(new Option(b,b))
+    select.value=a.boundaries[k]||''
+    select.disabled=review
+    select.onchange=()=>{a.boundaries[k]=select.value||null;progress()}
+    if (review) {
+      element(section,'b',data.songs[c.track].title).className='note'
+      element(section,'small','原曲回放 '+seconds(c.playStart)+' – '+seconds(c.playEnd)+
+        (c.curve?'　命中 '+seconds(c.start)+' – '+seconds(c.end):'　等时长随机对照'))
+      if (c.curve) plot(section,c,k,Math.min(...pitches),Math.max(...pitches))
+    }
+    const slider=element(section,'input')
+    slider.type='range';slider.min=0;slider.max=c.playEnd-c.playStart;slider.step=.001;slider.value=0
+    slider.setAttribute('aria-label',labels[k]+'回放位置')
+    slider.oninput=()=>{stop();locate(k,Number(slider.value))}
+    slider.onchange=()=>play(k,false,Number(slider.value))
+    sliders.push(slider)
+    players.push(new Audio('data:audio/wav;base64,'+c.audio))
+  }
+  const vote=$('vote')
+  vote.replaceChildren()
+  if (!review) {
+    element(vote,'b','旋律相似感')
+    const choices=element(vote,'div')
+    choices.className='choices'
+    for (const s of similarity) {
+      const btn=element(choices,'button',s)
+      btn.setAttribute('aria-pressed',a.similarity===s)
+      btn.onclick=()=>{
+        a.similarity=s
+        for (const b of choices.children) b.setAttribute('aria-pressed',b===btn)
+        progress()
+      }
+    }
+  } else {
+    element(vote,'b','你的选择　'+(a.similarity||'未评价'))
+    element(vote,'small','估计移调 '+t.shift.toFixed(1)+' 半音　排序用相似分 '+t.score.toFixed(2)+'，未经听觉校准。').className='note'
+    const done=answers.map((a,i)=>({...a,match:trials[i].answer})).filter(complete)
+    const chosen=done.filter(a=>a.similarity===similarity[a.match]).length
+    const other=done.filter(a=>a.similarity===similarity[1-a.match]).length
+    const natural=k=>done.filter(a=>a.boundaries[k(a)]==='自然').length
+    element(vote,'small','已完整评价 '+done.length+' 题　候选更像 '+chosen+'　对照更像 '+other+'　其他 '+(done.length-chosen-other)+
+      '　｜　句界自然　参考 '+natural(()=>0)+'　候选 '+natural(a=>1+a.match)+'　对照 '+natural(a=>2-a.match)).className='note'
+  }
+}
+$('rate').onchange=()=>{
+  if (active===null) return
+  const audio=players[active]
+  audio.playbackRate=Number($('rate').value)
+  answers[index].plays.push({clip:labels[active],from:audio.currentTime,rate:audio.playbackRate,review})
+}
+$('sequence').onclick=()=>play(0,true)
+$('stop').onclick=()=>{stop();$('status').textContent='已停止'}
+$('prev').onclick=()=>{index--;render()}
+$('next').onclick=()=>{
+  if (index<trials.length-1) {index++;render();return}
+  const missing=answers.findIndex(a=>!complete(a))
+  if (missing<0) $('reveal').click()
+  else {index=missing;render();$('status').textContent='请填写三段句界和相似感'}
+}
+$('reveal').onclick=()=>{
+  if (!answers.every(complete) && !confirm('还有未完成的题。查看匹配后将锁定本轮盲听记录，继续吗？')) return
+  review=true;index=0;render()
+}
+$('save').onclick=()=>{
+  const records=trials.map((t,i)=>({
+    ...answers[i],complete:Boolean(complete(answers[i])),trial:i+1,
+    positions:[t.clips[0],...(t.answer===0?[t.clips[1],t.control]:[t.control,t.clips[1]])].map(c=>({
+      hash:data.songs[c.track].hash,start:c.start,end:c.end,playStart:c.playStart,playEnd:c.playEnd
+    })),candidate:review?labels[1+t.answer]:undefined
+  }))
+  const blob=new Blob([JSON.stringify({settings:data.settings,seed:data.seed,review,records},null,2)],{type:'application/json'})
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(blob);link.download='hepai-contour-feedback.json'
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+  $('status').textContent=review?'已导出反馈和配对答案':'已导出盲听记录，未含答案'
+}
+render()
+</script>
+</html>
