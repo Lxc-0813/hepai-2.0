@@ -57,9 +57,11 @@ main{padding:12px}.layout{grid-template-columns:minmax(0,1fr)}
 </head>
 <body>
 <main>
-<header><div><b class="mark">合拍  /  实验 B</b><h1>同一首歌，哪里又唱了一遍？</h1></div>
+<header><div><b class="mark">合拍  /  实验 B</b><h1>听旋律骨架，也听完整乐句</h1></div>
 <div class="flex"><span id="count" class="sub"></span><button id="save">导出核听记录</button></div></header>
 <div class="stats" id="stats"></div>
+<nav><button id="single" aria-pressed="true">同曲重复</button><button id="cross" aria-pressed="false">跨曲骨架</button>
+<select id="pairs" aria-label="切换跨曲骨架" hidden></select></nav>
 <div class="layout">
 <aside>
 <input type="search" id="query" placeholder="搜索歌曲、歌手或文件名" aria-label="搜索">
@@ -75,7 +77,7 @@ main{padding:12px}.layout{grid-template-columns:minmax(0,1fr)}
 <select id="rate" aria-label="播放速度"><option value="1">原速</option><option value=".8">0.8 倍</option><option value=".65">0.65 倍</option></select></div>
 <p id="msg" class="sub"></p><p id="cue" role="status"></p>
 <div id="lanes"></div>
-<p class="sub">横轴按各句时长展开，纵轴共用音高刻度。空白处缺少稳定音高。匹配分只用于排序，重复位置可能在主歌、副歌或其他段落。</p>
+<p class="sub" id="legend">横轴按各句时长展开，纵轴共用音高刻度。空白处缺少稳定音高。匹配分只用于排序，重复位置可能在主歌、副歌或其他段落。</p>
 <div class="flex" id="vote"><h3>听感记录</h3><button>听得出重复</button><button>听不出</button><button>句界不自然</button><button>撤销</button></div>
 </article>
 </div>
@@ -120,7 +122,34 @@ for(const r of data.skipped){
 }
 const choices=new Map()
 let song, phrase, clips=[], visible=[], queue=[], current, token=0, raf, timer
-const key=()=>JSON.stringify([song.file,phrase?.start])
+let match=null
+const key=()=>match ? 'pair-'+el('pairs').value : JSON.stringify([song.file,phrase?.start])
+const legend=el('legend').textContent
+for(const [i,g] of data.skeletons.entries()) el('pairs').add(new Option(
+  '候选 '+(i+1)+' · '+g.examples[0].anchors.length+' 个骨架音 · '+g.examples.map(x=>x.title.split(' · ')[0]).join(' / '),i))
+el('cross').disabled=!data.skeletons.length
+el('cross').textContent+=' · '+data.skeletons.length+' 组'
+function mode(pair) {
+  match=pair
+  el('pairs').hidden=!pair
+  el('single').setAttribute('aria-pressed',String(!pair))
+  el('cross').setAttribute('aria-pressed',String(!!pair))
+  el('candidates').parentElement.hidden=!!pair
+  el('candidates').parentElement.style.display=pair?'none':''
+  el('old').hidden=!!pair
+  el('vote').querySelector('button').textContent=pair?'听得出相似':'听得出重复'
+  el('legend').textContent=pair?'深绿色是对应的骨架音，灰色保留原句其他音。两句以第一个骨架音为相对音高零点。序号从每句第一个音起算。点击左侧歌曲返回同曲模式。':legend
+}
+function compare(){
+  mode(data.skeletons[Number(el('pairs').value)])
+  el('title').textContent='跨曲骨架 · '+match.size+' 首支持'
+  el('artist').textContent=match.examples.map(x=>x.title).join('  /  ')
+  el('duration').textContent=''
+  list()
+  draw()
+}
+el('single').onclick=()=>pick(song)
+el('cross').onclick=el('pairs').onchange=compare
 const rated=s=>s.passages.some(x=>choices.has(JSON.stringify([s.file,x.start])))
 function list(){
   const q=el('query').value.toLowerCase().trim(), filter=el('filter').value
@@ -129,7 +158,7 @@ function list(){
   el('songs').replaceChildren()
   for(const s of visible) {
     const b=document.createElement('button'), text=document.createElement('b'), note=document.createElement('small')
-    b.setAttribute('aria-pressed',String(song===s))
+    b.setAttribute('aria-pressed',String(!match && song===s))
     text.textContent=(rated(s)?'✓ ':'')+s.title
     note.textContent=s.passages.length+' 个候选 · '+(has(s)?s.passages.filter(x=>x.repeats.length).length+' 组重复':'未发现可靠重复')
     b.append(text,note)
@@ -155,14 +184,13 @@ function play(items){
   stop()
   queue=items.slice()
   const id=token
-  if(audio.getAttribute('src')!=='audio/'+encodeURIComponent(song.file)) {
-    audio.src='audio/'+encodeURIComponent(song.file)
-  }
   async function start(){
     if(id!==token) return
     if(!queue.length) return stop()
     current=queue.shift()
     const x=current
+    const src='audio/'+encodeURIComponent(x.file || song.file)
+    if(audio.getAttribute('src')!==src) audio.src=src
     const lane=clips.indexOf(x), box=el('lanes').children[lane]
     box?.classList.add('active')
     try{
@@ -198,26 +226,34 @@ function play(items){
 function draw(){
   stop()
   phrase=song.passages[Number(el('candidates').value)]
-  clips=phrase?[phrase,...phrase.repeats].sort((a,b)=>a.start-b.start):[]
+  clips=match ? match.examples : phrase?[phrase,...phrase.repeats].sort((a,b)=>a.start-b.start):[]
   el('lanes').replaceChildren()
   el('both').disabled=!clips.length
   el('both').textContent=clips.length>1?'依次听 '+clips.length+' 处':'试听本句'
   el('vote').style.display=clips.length?'flex':'none'
-  el('msg').textContent=!phrase?'没有足够长的候选乐句。':clips.length>1?
+  el('msg').textContent=match?
+    '示例匹配分 '+Math.round(100*match.similarity)+' / 100 · 两句合计通配 '+match.skipped+' 个音 · '+
+    (clips[0].anchors.length===3?'短线索，容易巧合，请核听。':'仅供排序，请核听。'):!phrase?'没有足够长的候选乐句。':clips.length>1?
     '同曲重复 · 最佳匹配分 '+Math.round(100*bestScore(phrase))+' / 100　'+
     (clips.every(x=>x.metered)?'按节拍对齐':'含相对时间对齐'):'按句界选取，无可靠的同曲重复证据。'
-  const pitches=clips.flatMap(x=>x.notes.map(n=>n[2]))
+  const base=x=>match?x.notes[x.anchors[0]][2]:0
+  const pitches=clips.flatMap(x=>x.notes.map(n=>n[2]-base(x)))
   const lo=Math.min(...pitches), hi=Math.max(...pitches)
   for(const [i,x] of clips.entries()){
     const card=document.createElement('section')
     card.className='row'
     const at=t=>600*(t-x.start)/span(x)
-    const bars=x.notes.map(([a,b,p])=>
-      '<rect x="'+at(a)+'" y="'+(76-66*(p-lo)/Math.max(1,hi-lo))+'" width="'+Math.max(1,at(b)-at(a)-1)+'" height="5" rx="2" fill="'+(i%2?'#b85a31':'#19755f')+'"/>').join('')
+    const bars=x.notes.map(([a,b,p],j)=>
+      '<rect x="'+at(a)+'" y="'+(76-66*(p-base(x)-lo)/Math.max(1,hi-lo))+'" width="'+Math.max(1,at(b)-at(a)-1)+'" height="5" rx="2" fill="'+(match?(x.anchors.includes(j)?'#106352':'#becbc7'):(i%2?'#b85a31':'#19755f'))+'"/>').join('')
     card.innerHTML='<div class="flex"><button>▶ 第 '+(i+1)+' 处　'+time(x.start)+' – '+time(x.end)+'</button><small>'+
       span(x).toFixed(1)+' 秒 · '+x.notes.length+' 音</small></div>'+
       '<svg viewBox="0 0 600 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12 H600 M0 45 H600 M0 78 H600" stroke="#dce5da" stroke-dasharray="4 4"/>'+
       bars+'<rect class="cursor" y="0" width="2" height="90" fill="#102b24" opacity="0"/></svg>'
+    if(match) {
+      const info=document.createElement('b')
+      info.textContent=x.title+'　·　骨架音序号 '+x.anchors.map(j=>j+1).join('、')
+      card.prepend(info)
+    }
     card.querySelector('button').onclick=()=>play([x])
     el('lanes').append(card)
   }
@@ -228,6 +264,7 @@ function voteState(){
     btn.setAttribute('aria-pressed',String(choices.get(key())?.vote===btn.textContent))
 }
 function pick(s){
+  mode(null)
   song=s
   const [name,...artist]=song.title.split(' · ')
   el('title').textContent=name
@@ -254,8 +291,10 @@ el('next').onclick=()=>{
 el('rate').onchange=()=>{audio.playbackRate=Number(el('rate').value)}
 el('vote').onclick=e=>{
   const btn=e.target.closest('button')
-  if(!btn || !phrase) return
+  if(!btn || (!match && !phrase)) return
   if(btn.textContent==='撤销') choices.delete(key())
+  else if(match) choices.set(key(),{mode:'skeleton',vote:btn.textContent,
+    examples:clips.map(({file,start,end,anchors})=>({file,start,end,anchors}))})
   else choices.set(key(),{file:song.file,regions:clips.map(x=>[x.start,x.end]),vote:btn.textContent})
   voteState()
   list()

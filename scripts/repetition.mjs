@@ -133,7 +133,12 @@ async function review(folder,cacheOnly) {
     return {file:r.file,title:r.title,duration:t.duration,prior:prior&&slim(prior),
       passages:t.passages.map(x=>({...slim(x),repeats:x.repeats.map(slim)}))}
   })
-  const data={version:1,total:files.length,songs,skipped}
+  const skeletons=profile.skeletons.map(({size,similarity,skipped,examples})=>({
+    size,similarity,skipped,examples:examples.map(({row,clip})=>({
+      ...slim(clip),anchors:clip.anchors,file:row.file,title:row.title
+    }))
+  }))
+  const data={version:2,total:files.length,songs,skipped,skeletons}
   const json=JSON.stringify(data)
   const html=fs.readFileSync(new URL('repetition-review.html',import.meta.url),'utf8')
     .replace('/*RESULTS*/null',()=>json.replaceAll('<','\\u003c'))
