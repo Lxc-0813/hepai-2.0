@@ -186,10 +186,11 @@ function evaluate(path,a,b,A,B) {
   return {clips,score,rank,shift,errors,path:[...path.map(([p,q])=>[p.time,q.time]),[u.end,v.end]]}
 }
 
-export function matchContours(A,B) {
+export function matchContours(A,B,visit) {
   let best=null
   for (const a of A.runs) for (const b of B.runs) localPaths(a,b,path=>{
     const hit=evaluate(path,a,b,A,B)
+    if (hit && visit) visit(hit)
     if (hit && (!best || hit.rank>best.rank)) best=hit
   })
   return best

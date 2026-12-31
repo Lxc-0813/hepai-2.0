@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src file: blob:">
+<title>合拍 · 跨曲旋律匹配报告</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f0;color:#163c34;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1280px,96%);margin:0 auto;padding:20px 12px 28px}
+header,nav,.row,.stats,.tools,footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header,nav,.row,footer{justify-content:space-between}header{border-bottom:1px solid #c8d5cc;padding-bottom:14px}
+.brand{letter-spacing:2px;display:flex;align-items:center;gap:10px;font-weight:680}
+h1{font-size:clamp(23px,2.8vw,32px);margin:19px 0 12px;letter-spacing:.04em}
+h2{font-size:18px;margin:0}small,.sub,.rank,#status{font-size:13px;color:#557169}
+button,a,select,input{font:inherit;color:inherit;border:1px solid #c8d6ce;border-radius:9px;padding:8px 12px;background:#fff;cursor:pointer;min-width:0}
+a{text-decoration:none;display:inline-block}button:hover,a:hover,select:hover{border-color:#197e68;background:#f3faf6}
+button:disabled{opacity:.38;cursor:default}.primary{background:#126a58;color:white;border-color:#126a58;font-weight:600}.primary:hover{background:#0c5746}
+.stats{gap:0;background:#143f37;color:#fff;border-radius:15px;margin-bottom:18px;padding:19px 0}
+.metric{flex:1 1 0;padding:0 2.5%;border-right:1px solid #456960;white-space:nowrap}
+.metric:last-child{border:none}.metric b{display:block;font-size:25px;font-weight:590;line-height:1.2;letter-spacing:.02em}
+.metric small{color:#c3ded4;font-size:13px;display:block;margin-top:4px}
+.layout{display:grid;gap:18px;grid-template-columns:minmax(330px,39%) minmax(0,1fr);align-items:start}
+aside,article,details{background:#fff;border:1px solid #d9e1d9;border-radius:15px;min-width:0}
+aside{overflow:hidden}.filters{padding:16px 16px 10px;display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.filters input,.filters nav{grid-column:1/-1}.filters input{cursor:text}.filters select,.filters input{width:100%;font-size:14px;padding:8px}
+#list{height:491px;overflow:auto;scrollbar-gutter:stable;border-top:1px solid #e5ece7;border-bottom:1px solid #e5ece7}
+.pair{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:6px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid #edf0ec;border-radius:0;padding:13px 15px;border-left:4px solid transparent}
+.pair[aria-current=true]{background:#e3f3ec;border-left-color:#13785e}.titles{overflow:hidden}
+.titles span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.65;font-size:14px}
+.pair strong{text-align:right;color:#116450;font-weight:600}.pair small{display:block;font-size:12px;font-weight:400}
+aside footer{padding:10px 16px}aside footer button{font-size:13px;padding:5px 10px}
+article{padding:19px 22px}article nav{border-bottom:1px solid #e4eae6;padding-bottom:14px}.tools{gap:8px}
+.tools button,.tools select{padding:7px 11px;font-size:14px}
+#stats{display:flex;flex-wrap:wrap;gap:8px 20px;margin:16px 0 7px}
+#stats b{font-size:18px;margin-left:4px;color:#175846}
+.clip{padding:12px 0;border-bottom:1px solid #e2e9e3}.clip:last-child{border-bottom:0}
+.title{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.4}.title strong{font-size:17px}.title small{display:block}
+body .clip button{min-width:91px;color:#126a58;font-weight:600}.clip.playing button{background:#e4f2ec}
+.graph{margin:10px 0 0;display:block;width:100%;height:95px;background:#f6f8f6;border-radius:8px;cursor:pointer}
+input[type=range]{accent-color:#15745e;padding:0;width:100%;margin:4px 0 0;border:0}
+input[type=checkbox]{accent-color:#126a58;vertical-align:middle}
+#status{min-height:22px;margin:10px 0 0;color:#934311}
+#pathNote{margin:6px 0 0}.seek{font-size:13px;color:#4f6a61;gap:4px 12px}
+#info{font-size:15px;background:#f3f7f4;padding:18px;border-radius:9px;margin-top:15px;overflow-wrap:anywhere}
+details{margin-top:16px;padding:14px 18px;color:#48665c;line-height:1.65;font-size:14px}summary{cursor:pointer;font-weight:620}
+details p{margin:8px 0}.empty{padding:18px;color:#556e65}
+[hidden]{display:none!important}
+@media(max-width:900px){.layout{grid-template-columns:minmax(278px,40%) minmax(0,1fr);gap:10px}
+main{width:100%;padding:14px}.pair{grid-template-columns:26px minmax(0,1fr) auto;padding:10px 9px}article{padding:16px}}
+@media(max-width:730px){.layout{display:flex;flex-direction:column}.layout>*{width:100%}#list{height:205px}
+.stats{padding:12px 0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px 0}.metric{padding:0 11px}.metric:nth-child(3){border:0}
+.metric b{font-size:19px}.metric small{font-size:12px}.tools button,.tools select{padding:7px 9px}main{padding:12px 10px}
+.graph{height:78px}article{padding:14px}.filters{padding:12px}header a{font-size:13px}#stats{gap:6px 12px}}
+#overlay svg{height:155px;cursor:default;background:#f1f7f4}
+#evidence button{font-size:13px;padding:5px 8px}
+#evidence{margin:10px 0}.badge{display:inline-grid;place-items:center;color:white;min-width:23px;height:23px;border-radius:50%;font-size:13px;font-weight:600}
+.group .title strong{font-size:15px}.group .clip{padding:7px 0}
+.group .playing{background:#f3f9f6}.group #playbar{margin-top:10px}
+.group #list{height:590px}.group .filters{grid-template-columns:1fr 1fr}
+#quantity{grid-column:1/-1}
+@media(max-width:730px){.group #list{height:212px}.group header .tools{gap:6px}#overlay svg{height:130px}}
+</style>
+<main>
+<header>
+<div class="brand"><svg width="36" height="24" viewBox="0 0 36 24" aria-hidden="true"><path d="M1 16 Q6 16 10 7 T19 11 T26 15 T35 6" fill="none" stroke="#13775c" stroke-width="3"/><path d="M1 21 Q8 21 12 13 T21 16 T28 19 T35 12" fill="none" stroke="#d9894c" stroke-width="2"/></svg>合拍　/　实验 D</div>
+<div class="tools"><a id="other" href="groups.html">多曲共同起伏 ↗</a><a id="blind" href="branch-d.html">进入对照盲听 ↗</a></div>
+</header>
+<h1>跨曲旋律匹配报告</h1>
+<div class="stats" id="metrics"></div>
+<div class="layout">
+<aside>
+<div class="filters">
+<nav><h2 id="listTitle">配对列表</h2><small id="count"></small></nav>
+<input id="query" type="search" placeholder="搜曲名或歌手，多个词用空格分隔" aria-label="搜索配对">
+<select id="quantity" hidden aria-label="组内曲数"><option value="">所有组别</option></select>
+<select id="song" aria-label="指定录音"><option value="">全部录音</option></select>
+<select id="sort" aria-label="排序或筛选">
+<option value="rank">综合排序</option>
+<option value="score">相似分优先</option>
+<option value="duration">长片段优先</option>
+<option value="unique">去重试听</option>
+<option value="excluded">未入选配对</option>
+</select>
+</div>
+<div id="list"></div>
+<footer><button id="back">上一页</button><small id="page"></small><button id="forward">下一页</button></footer>
+</aside>
+<article>
+<nav><h2 id="position">曲线对照</h2><div class="tools"><button id="prev">上一组</button><button id="next">下一组</button></div></nav>
+<div id="info" hidden></div>
+<div id="player">
+<div id="stats"></div>
+<div id="overlay"></div>
+<div id="clips"></div>
+<div class="row" id="playbar">
+<div class="tools"><button id="both" class="primary">▶ 连听两段</button><button id="stop">停止</button>
+<select id="rate" aria-label="播放速度"><option value=".75">0.75×</option><option selected value="1">1×</option><option value="1.25">1.25×</option></select></div>
+<label class="sub"><input type="checkbox" id="context">前后各多听 1.5 秒</label>
+</div>
+<div id="status" role="status"></div>
+<div id="evidence" hidden><small>组内直接匹配分 · 点击可单独连听对应两首</small><div id="links" class="tools"></div></div>
+<p id="pathNote" class="sub">绿色区为命中范围，浅线和深线表示两种平滑尺度。图上已对齐音高，原曲保留原调。点按曲线或拖动滑块，橙线指示两段的对应位置。</p>
+</div>
+</article>
+</div>
+<details><summary>如何解读分数和覆盖范围</summary>
+<p id="scope"></p>
+<p id="method">每对录音只保留综合排序最高的一组局部匹配。相似分综合两种尺度的相对音高、斜率、曲率、跨度和时间偏差。综合排序另考虑较短侧的命中时长和两侧的有效基频覆盖。长片段按两侧中较短的一段排序。</p>
+<p id="usage">同一个片段可能与多首录音匹配。「去重试听」在当前搜索范围内按综合排序选取，两侧都避开已选回放区。曲名下拉框的数字表示该录音入选的配对数。</p>
+<p>相似分是候选筛选指标，不能解释为听感概率。短片段相似不代表整曲相似。报告使用人声基频匹配，播放原混音，鼓点、配器和音色可能影响听感。回放需保留原始音频目录与报告的相对位置。</p>
+</details>
+</main>
+<script>
+const data=/*RESULTS*/null
+const {songs,excluded,counts}=data
+const multi=Array.isArray(data.groups)
+const matches=multi?data.groups:data.matches
+const colors=['#08765b','#c35c26','#5363c0','#ac4591','#92801c','#1288ac','#683f28','#3d5640']
+const color=k=>colors[k%colors.length]
+const $=id=>document.getElementById(id)
+const sec=t=>t.toFixed(2)+' 秒'
+function time(t) {
+  const cs=Math.round(t*100)
+  return Math.floor(cs/6000)+':'+((cs%6000)/100).toFixed(2).padStart(5,'0')
+}
+const name=i=>songs[i].title.split(' · ')[0]
+const reason={noMatch:'未达到匹配门槛',sameWork:'同名作品，跳过比较',insufficient:'可用人声轨迹不足'}
+function add(parent,tag,text,cls) {
+  const e=document.createElement(tag)
+  if (text!=null) e.textContent=text
+  if (cls) e.className=cls
+  parent.append(e)
+  return e
+}
+const degree=songs.map(()=>0)
+for (const h of matches) {
+  if(multi) {
+    h.clips=h.members
+    h.score=h.weakest
+  }
+  h.tracks=h.clips.map(c=>c.track)
+  h.duration=Math.min(...h.clips.map(c=>c.end-c.start))
+  for(const id of h.tracks) degree[id]++
+}
+const durations=matches.map(h=>h.duration).sort((a,b)=>a-b)
+const middle=durations.length>>1
+const median=durations.length%2?durations[middle]:(durations[middle]+durations[middle-1])/2
+const sizes=[...new Set(matches.map(h=>h.clips.length))].sort((a,b)=>b-a)
+if(multi) {
+  document.body.classList.add('group')
+  document.title='合拍 · 多曲共同起伏'
+  document.querySelector('h1').textContent='多曲共同起伏'
+  $('listTitle').textContent='共同曲线'
+  $('other').href='index.html'
+  $('other').textContent='两两匹配 ↗'
+  $('quantity').hidden=false
+  for (const n of sizes) $('quantity').add(new Option(n+' 首一组 · '+matches.filter(g=>g.members.length===n).length+' 组',n))
+  $('sort').options[0].textContent='曲数优先'
+  $('sort').options[1].textContent='最低分优先'
+  $('sort').remove(4)
+  $('pathNote').textContent='每种颜色代表一首歌。曲线已对齐时间和音高，原曲保持原调。粗线跟随当前录音，橙线显示共同进度。拖动各曲滑块可从指定位置回听。'
+  $('method').textContent='每首歌在同组内必须命中同一位置，且组内任意两首都有直接配对。每对相似分至少 '+data.groupSettings.minPairScore+'，每首共同区间至少 '+data.settings.minSeconds+' 秒。按第一首的时间轴对齐后，另核对移调量和时间映射的一致性。这里使用的片段可能与两两报告里的首选不同。'
+  $('usage').textContent='默认先按歌曲数、再按组内最低相似分排序。同一批歌曲的不同片段可以分别成组，已合并同位置的重复子组。组数不代表独立旋律的数量。列表右侧显示最低相似分和最短共同区间。选择「去重试听」可避开反复出现的片段。'
+} else {
+  $('other').hidden=!data.groupCount
+}
+for (const [label,value] of multi?[
+  ['录音总数',data.total],['候选组数',matches.length],['三首一组',matches.filter(g=>g.tracks.length===3).length],
+  ['四首及以上',matches.filter(g=>g.tracks.length>=4).length],['最多同组',sizes.length?sizes[0]+' 首':'—'],['有命中的录音',degree.filter(Boolean).length]
+]:[
+  ['录音总数',data.total],['实际比较',counts.searched],['候选配对',matches.length],['有命中的录音',degree.filter(Boolean).length],
+  ['相似分 ≥ 0.80',matches.filter(m=>m.score>=.8).length],['较短侧中位时长',matches.length?median.toFixed(2)+' s':'—']
+]) {
+  const tile=add($('metrics'),'div',null,'metric')
+  add(tile,'b',value)
+  add(tile,'small',label)
+}
+$('blind').hidden=!data.trialCount
+$('blind').textContent='对照盲听 · '+data.trialCount+' 题 ↗'
+$('scope').textContent='按 '+data.settings.version+' 处理 '+data.total+' 首录音，可读 '+songs.length+' 首。同名作品跳过 '+counts.sameWork+' 对，轨迹不足 '+counts.insufficient+' 对。实际比较 '+counts.searched+' 对，其中 '+counts.noMatch+' 对未达到门槛。'
+for(const id of songs.map((_,i)=>i).sort((i,j)=>name(i).localeCompare(name(j),'zh-CN')))
+  $('song').add(new Option(songs[id].title+' ('+degree[id]+')',id))
+const size=30
+let rows=[],current=0,players=[],frame=0,playing=null,timer=0,playID=0
+function refresh() {
+  const terms=$('query').value.toLowerCase().trim().split(/\s+/)
+  const mode=$('sort').value, id=$('song').value
+  rows=(mode==='excluded'?excluded:matches).filter(h=>{
+    if($('quantity').value && h.tracks.length!==+$('quantity').value) return false
+    if(id!=='' && !h.tracks.includes(+id)) return false
+    const full=h.tracks.map(i=>songs[i].title).join(' ').toLowerCase()
+    return terms.every(t=>full.includes(t))
+  })
+  if (mode==='unique') {
+    const used=songs.map(()=>[])
+    rows=rows.filter(h=>{
+      if(h.clips.some(c=>used[c.track].some(u=>u.playStart<c.playEnd && c.playStart<u.playEnd))) return false
+      for (const c of h.clips) used[c.track].push(c)
+      return true
+    })
+  } else if (mode==='duration'||mode==='score') rows.sort((a,b)=>b[mode]-a[mode])
+  choose(0)
+}
+function list() {
+  const page=Math.floor(current/size),start=page*size
+  $('list').replaceChildren()
+  $('count').textContent=rows.length+' 组'
+  $('page').textContent=rows.length?'第 '+(page+1)+' / '+Math.ceil(rows.length/size)+' 页':'无结果'
+  $('back').disabled=page===0
+  $('forward').disabled=start+size>=rows.length
+  if(!rows.length) add($('list'),'div','当前条件下没有配对。','empty')
+  for(const [n,h] of rows.slice(start,start+size).entries()) {
+    const btn=add($('list'),'button',null,'pair')
+    btn.title=h.tracks.map(i=>songs[i].title).join(' / ')
+    add(btn,'span',start+n+1,'rank')
+    const titles=add(btn,'div',null,'titles')
+    if (multi) add(titles,'small',h.tracks.length+' 首')
+    for(const i of h.tracks) add(titles,'span',name(i))
+    const metric=add(btn,'strong',h.reason?'—':h.score.toFixed(3))
+    metric.title=multi?'组内最低分与最短共同区间':h.reason?reason[h.reason]:'相似分与较短侧命中时长'
+    add(metric,'small',h.reason?'未入选':h.duration.toFixed(2)+' s')
+    btn.onclick=()=>choose(start+n)
+  }
+}
+function choose(n) {
+  stop()
+  const pageChanged=Math.floor(current/size)!==Math.floor(n/size)
+  current=n
+  if (pageChanged || n===0) {
+    list()
+    $('list').scrollTop=0
+  }
+  const h=rows[n]
+  $('prev').disabled=n===0
+  $('next').disabled=n+1>=rows.length
+  $('position').textContent=h?(multi?'共同曲线 ':'配对 ')+(n+1)+' / '+rows.length:'曲线对照'
+  $('player').hidden=!h || Boolean(h.reason)
+  $('info').hidden=!$('player').hidden
+  if (h) {
+    const root=$('list')
+    for (const [j,b] of [...root.children].entries()) b.setAttribute('aria-current',j===n%size)
+    const selected=root.children[n%size]
+    const y=selected.getBoundingClientRect().top-root.getBoundingClientRect().top
+    if(y<0 || y+selected.offsetHeight>root.clientHeight) root.scrollTop+=y
+  }
+  if ($('player').hidden) {
+    $('info').textContent=h?h.tracks.map(i=>songs[i].title).join(' ／ ')+' · '+reason[h.reason]:'试试清空搜索或切换列表。'
+    return
+  }
+  show(h)
+}
+$('quantity').onchange=$('song').onchange=$('sort').onchange=$('query').oninput=refresh
+$('back').onclick=()=>choose((Math.floor(current/size)-1)*size)
+$('forward').onclick=()=>choose((Math.floor(current/size)+1)*size)
+$('prev').onclick=()=>choose(current-1)
+$('next').onclick=()=>choose(current+1)
+$('context').onchange=()=>choose(current)
+function stop() {
+  playID++
+  cancelAnimationFrame(frame)
+  clearTimeout(timer)
+  if (playing) {
+    playing.audio.onended=playing.audio.ontimeupdate=playing.audio.onplaying=playing.audio.onratechange=null
+    playing.audio.pause()
+    playing.section.classList.remove('playing')
+    playing.button.textContent='▶ 播放'
+    playing=null
+  }
+  $('status').textContent=''
+  if (multi) {
+    $('overlay').querySelectorAll('polyline').forEach(line=>{line.style.opacity='1';line.style.strokeWidth=2.5})
+    const cursor=$('overlay').querySelector('line')
+    if(cursor) cursor.style.display='none'
+  }
+}
+function mark(k,t) {
+  const h=rows[current]
+  const p=players[k]
+  p.slider.value=t
+  if (multi) {
+    const line=$('overlay').querySelector('line'),curve=h.clips[k].curve
+    const i=curve.findIndex(pt=>pt[0]>t)
+    if(i<1) {line.style.display='none';return}
+    const f=(t-curve[i-1][0])/(curve[i][0]-curve[i-1][0])
+    const x=720*(i-1+f)/(curve.length-1)
+    line.setAttribute('x1',x)
+    line.setAttribute('x2',x)
+    line.style.display=''
+    return
+  }
+  for(const side of players) side.cursor.style.display='none'
+  const i=h.path.findIndex(point=>point[k]>t)
+  if(i<1) return
+  const a=h.path[i-1], b=h.path[i],u=(t-a[k])/(b[k]-a[k])
+  for (const [j,side] of players.entries()) {
+    const x=side.x(a[j]+u*(b[j]-a[j]))
+    side.cursor.setAttribute('x1',x)
+    side.cursor.setAttribute('x2',x)
+    side.cursor.style.display=''
+  }
+}
+function play(k,queue=[],from=players[k].start) {
+  stop()
+  const p=players[k], audio=p.audio, id=playID
+  playing=p
+  if (multi) $('overlay').querySelectorAll('polyline').forEach((line,i)=>{
+    line.style.opacity=k===i?'1':'.35'
+    line.style.strokeWidth=k===i?4:2
+  })
+  p.section.classList.add('playing')
+  p.button.textContent='■ 停止'
+  audio.playbackRate=Number($('rate').value)
+  audio.currentTime=from
+  function done() {
+    if(id!==playID) return
+    stop()
+    mark(k,p.start)
+    if (queue.length) play(queue[0],queue.slice(1))
+  }
+  function tick() {
+    if(id!==playID) return
+    if(audio.ended || audio.currentTime>=p.end) {done();return}
+    mark(k,audio.currentTime)
+    $('status').textContent=(multi?'第 '+(k+1)+' 段':['第一段','第二段'][k])+'　'+time(audio.currentTime)+' / '+time(p.end)
+    frame=requestAnimationFrame(tick)
+  }
+  audio.onended=done
+  // Also enforce clip bounds if the tab is backgrounded.
+  audio.ontimeupdate=()=>{if (!audio.seeking && audio.currentTime>=p.end) done()}
+  audio.onplaying=audio.onratechange=()=>{
+    if(id!==playID) return
+    clearTimeout(timer)
+    timer=setTimeout(()=>{if(id===playID && audio.currentTime>=p.end-.02) done()},Math.max(0,(p.end-audio.currentTime)*1000/audio.playbackRate))
+  }
+  audio.play().then(tick).catch(e=>{
+    if (id!==playID || e.name==='AbortError') return
+    stop()
+    $('status').textContent='无法读取原曲。请保留音频目录，用桌面 Chrome 打开报告。'
+  })
+}
+function show(h) {
+  $('stats').replaceChildren()
+  for (const [label,value] of multi?
+    [['歌曲数',h.clips.length],['组内最低分',h.weakest.toFixed(3)],['平均分',h.average.toFixed(3)],['直接配对',h.pairs.length]]:
+    [['相似分',h.score.toFixed(3)],['综合排序值',h.rank.toFixed(3)],['估计移调',(h.shift>0?'+':'')+h.shift.toFixed(1)+' 半音']]) {
+    const slot=add($('stats'),'small',label)
+    add(slot,'b',value)
+  }
+  if (multi) $('player').insertBefore($('playbar'),$('overlay'))
+  const values=h.clips.flatMap((c,i)=>c.curve.flatMap(p=>multi?[p[1]]:[p[1]-i*h.shift,p[2]-i*h.shift]))
+  const min=Math.min(...values),max=Math.max(...values)
+  if(multi) {
+    $('overlay').replaceChildren()
+    const {draw}=graphIn($('overlay'))
+    for (const [k,c] of h.clips.entries()) draw('polyline',{
+      points:c.curve.map((p,j)=>720*j/(c.curve.length-1)+','+(89-78*(p[1]-min)/(max-min))).join(' '),
+      stroke:color(k),fill:'none','stroke-width':2.5,'stroke-linejoin':'round','vector-effect':'non-scaling-stroke'
+    })
+    draw('line',{y1:0,y2:100,stroke:'#ed702d','stroke-width':3,style:'display:none'})
+    $('evidence').hidden=false
+    $('links').replaceChildren()
+    for (const {i,j,score} of h.pairs) {
+      const b=add($('links'),'button',(i+1)+' × '+(j+1)+'　'+score.toFixed(3))
+      b.onclick=()=>play(i,[j])
+    }
+    $('both').textContent='▶ 连听 '+h.clips.length+' 首'
+  }
+  $('clips').replaceChildren()
+  players=h.clips.map((c,k)=>{
+    const song=songs[c.track]
+    const extra=$('context').checked?1.5:0
+    const start=Math.max(0,c.playStart-extra),end=Math.min(song.duration,c.playEnd+extra)
+    const section=add($('clips'),'section',null,'clip')
+    const row=add(section,'div',null,'row')
+    if(multi) add(row,'span',k+1,'badge').style.background=color(k)
+    const title=add(row,'div',null,'title')
+    add(title,'strong',name(c.track))
+    add(title,'small',song.title.split(' · ').slice(1).join(' · '))
+    const button=add(row,'button','▶ 播放')
+    const x=t=>720*(t-start)/(end-start)
+    let cursor
+    if(!multi) {
+      const {graph,draw}=graphIn(section)
+      graph.onclick=e=>play(k,[],start+(end-start)*(e.clientX-graph.getBoundingClientRect().left)/graph.clientWidth)
+      const y=p=>89-78*(p-k*h.shift-min)/(max-min)
+      draw('rect',{x:x(c.start),y:0,width:x(c.end)-x(c.start),height:100,fill:'#e0f2e9'})
+      for (const i of [1,2]) draw('polyline',{
+        points:c.curve.map(p=>x(p[0])+','+y(p[i])).join(' '),fill:'none',
+        stroke:i===1?'#83c3ad':'#116a58','stroke-width':i===1?2:3,'stroke-linejoin':'round'
+      })
+      cursor=draw('line',{y1:0,y2:100,stroke:'#ed702d','stroke-width':4,style:'display:none'})
+    }
+    const slider=add(section,'input')
+    slider.type='range'
+    slider.min=start;slider.max=end;slider.step=.001;slider.value=start
+    slider.setAttribute('aria-label','回放位置 '+song.title)
+    const note=add(section,'div',null,'row seek')
+    add(note,'span','命中 '+time(c.start)+' – '+time(c.end)+'　'+sec(c.end-c.start))
+    add(note,'span',multi?'移调 '+c.shift.toFixed(1)+' 半音':'有效基频 '+Math.round(100*c.coverage)+'%')
+    const audio=new Audio()
+    audio.preload='none'
+    audio.src=data.audioDir+'/'+encodeURIComponent(song.file)
+    slider.oninput=()=>{stop();mark(k,Number(slider.value))}
+    slider.onchange=()=>play(k,[],Number(slider.value))
+    button.onclick=()=>playing?.audio===audio?stop():play(k)
+    return {start,end,section,slider,cursor,x,audio,button}
+  })
+}
+function graphIn(section) {
+    const graph=document.createElementNS('http://www.w3.org/2000/svg','svg')
+    graph.setAttribute('viewBox','0 0 720 100')
+    graph.setAttribute('preserveAspectRatio','none')
+    graph.setAttribute('class','graph')
+    section.append(graph)
+    const draw=(name,attributes)=>{
+      const e=document.createElementNS(graph.namespaceURI,name)
+      for(const [key,val] of Object.entries(attributes))e.setAttribute(key,val)
+      graph.append(e)
+      return e
+    }
+    return {graph,draw}
+}
+$('both').onclick=()=>play(0,players.slice(1).map((_,i)=>i+1))
+$('stop').onclick=stop
+$('rate').onchange=()=>{if(playing) playing.audio.playbackRate=Number($('rate').value)}
+window.addEventListener('pagehide',stop)
+refresh()
+</script>
+</html>

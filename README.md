@@ -8,6 +8,8 @@
 
 **试用实验 D**　已有本机分离模型、FFmpeg 和授权的 `../测试用例/audio/*.mp3` 时，运行 `node scripts/contour.mjs ../测试用例`，用 Chrome 打开 `private/branch-d.html`。默认串行处理前 6 首。盲听后可查看双侧原曲时间与同步曲线，导出分开记录的相似感和句界评价。[实验方法、结果与复现步骤](docs/BRANCH-D.md)
 
+**全量匹配报告**　运行 `node scripts/contour.mjs ../测试用例 --limit 64 --full`。打开 `private/d64/groups.html` 查找三首及以上录音共享的起伏，或在 `private/d64/index.html` 搜索两两匹配。保留原始音频目录以便回放。
+
 **歌单零交集，旋律也合拍。**
 
 两个人的红心歌单一首都没撞上，却可能喜欢着同一种旋律。

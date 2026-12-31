@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 
 const {chromium}=createRequire(import.meta.url)('playwright')
-const report=new URL('../private/branch-d.html',import.meta.url)
+const report=new URL('../private/'+(process.argv[3]?process.argv[3]+'/':'')+'branch-d.html',import.meta.url)
 const {songs,trials}=JSON.parse(await readFile(new URL('branch-d.json',report),'utf8'))
 const browser=await chromium.launch({channel:process.argv[2]||'chrome',headless:true,args:['--mute-audio']})
 try {

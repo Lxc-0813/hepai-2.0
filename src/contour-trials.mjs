@@ -1,5 +1,7 @@
 import {fitContour,matchContours,settings} from './contour.mjs'
 
+import {groupSettings,distinctLocations,commonContours} from './contour-groups.mjs'
+
 function generator(seed) {
   let state=seed>>>0
   return ()=> {
@@ -42,20 +44,29 @@ export function controlFor(track,clip,blocked,random) {
   return positions[Math.floor(random()*positions.length)]
 }
 
-export function experiment({rows,skipped,total},seed) {
+export function experiment({rows,skipped,total},seed,{full=false}={}) {
   const random=generator(seed)
   const tracks=rows.map(r=>fitContour(r.raw))
   const songs=rows.map(({file,title,raw},i)=>({
     file,title,hash:raw.hash,duration:raw.duration,runs:tracks[i].runs.length
   }))
   const counts={sameWork:0,insufficient:0,searched:0,noMatch:0,overlap:0,noControl:0,overBudget:0}
-  const hits=[]
+  const hits=[], excluded=[]
+  const graph=tracks.map(()=>new Map())
+  function exclude(i,j,reason) {
+    counts[reason]++
+    if (full) excluded.push({tracks:[i,j],reason})
+  }
   for (let i=0;i<songs.length;i++) for (let j=i+1;j<songs.length;j++) {
-    if (work(songs[i].title)===work(songs[j].title)) {counts.sameWork++;continue}
-    if (!songs[i].runs || !songs[j].runs) {counts.insufficient++;continue}
+    if (work(songs[i].title)===work(songs[j].title)) {exclude(i,j,'sameWork');continue}
+    if (!songs[i].runs || !songs[j].runs) {exclude(i,j,'insufficient');continue}
     counts.searched++
-    const hit=matchContours(tracks[i],tracks[j])
-    if (!hit) {counts.noMatch++;continue}
+    const options=[]
+    const hit=matchContours(tracks[i],tracks[j],full?h=>{
+      if(h.score>=groupSettings.minPairScore) options.push(h)
+    }:undefined)
+    if(options.length) graph[i].set(j,distinctLocations(options))
+    if (!hit) {exclude(i,j,'noMatch');continue}
     hit.clips[0].track=i
     hit.clips[1].track=j
     hits.push(hit)
@@ -74,5 +85,6 @@ export function experiment({rows,skipped,total},seed) {
   const first=random()<.5?0:1
   const order=shuffle(trials.map((_,i)=>(i+first)%2),random)
   trials.forEach((t,i)=>{t.answer=order[i]})
-  return {settings,seed,total,skipped,songs,counts,trials}
+  const result={settings,seed,total,skipped,songs,counts,trials}
+  return full ? {...result,matches:hits,excluded,groupSettings,groups:commonContours(graph)} : result
 }

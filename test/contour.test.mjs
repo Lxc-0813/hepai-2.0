@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fitContour,matchContours,settings} from '../src/contour.mjs'
+import {commonContours} from '../src/contour-groups.mjs'
 import {experiment,controlFor} from '../src/contour-trials.mjs'
 import {separate} from '../src/separate.js'
 import {analyzePitch} from '../src/pitch.js'
@@ -160,4 +161,62 @@ test('D · 固定种子 20 条带扰动轨迹的移调变速变体与反向、�
    assert.ok(h?.score>.85)
    assert.deepEqual(neg,[0,0,0])
   }
+})
+
+test('D · 全量配对不受盲听题数限制，包含每对录音的命中或排除原因，保持原盲听顺序',()=>{
+  const rows=['甲','乙','丙','丁','戊','己','甲（现场版）','庚','辛'].map((title,i)=>({
+    title,raw:source(i===7?[null,null,null,null,null]:i===8?[0,0,0,0,0]:[...arch,null,...arch],{shift:i})
+  }))
+  const input={rows,total:rows.length,skipped:[]}
+  const {matches,excluded,groups,groupSettings,...blind}=experiment(input,321,{full:true})
+  assert.deepEqual(blind,experiment(input,321))
+  assert.ok(matches.length>settings.maxTrials)
+  assert.equal(matches.length,blind.counts.searched-blind.counts.noMatch)
+  assert.ok(matches.every((m,i)=>!i || m.rank<=matches[i-1].rank))
+  for (const reason of ['sameWork','insufficient','noMatch']) {
+    assert.ok(blind.counts[reason]>0)
+    assert.equal(excluded.filter(x=>x.reason===reason).length,blind.counts[reason])
+  }
+  const pairs=[...matches.map(h=>h.clips.map(c=>c.track)),...excluded.map(x=>x.tracks)]
+  assert.equal(pairs.length,rows.length*(rows.length-1)/2)
+  assert.equal(new Set(pairs.map(p=>p.join(','))).size,pairs.length)
+  assert.ok(pairs.every(([i,j])=>i<j))
+})
+
+test('D · 四曲共享一段起伏，六对均有匹配，子组不再重复展示',()=>{
+  const rows=['甲','乙','丙','丁'].map((title,i)=>({
+    title,raw:source(arch,{shift:3*i,lead:20+i*10})
+  }))
+  const {groups}=experiment({rows,total:4,skipped:[]},123,{full:true})
+  assert.equal(groups.length,1)
+  const [g]=groups
+  assert.deepEqual(g.members.map(m=>m.track),[0,1,2,3])
+  assert.equal(g.pairs.length,6)
+  for (const [i,m] of g.members.entries()) {
+    near(m.start,.6+i*.3)
+    near(m.shift,3*i)
+    for (const [j,[time,pitch]] of m.curve.entries()) {
+      near(time,g.members[0].curve[j][0]+i*.3)
+      near(pitch,g.members[0].curve[j][1])
+    }
+  }
+})
+
+test('D · 同曲不同位置不能拼成组，缺边、移调矛盾、时间路径冲突都不成组',()=>{
+  const early=fitContour(source())
+  const late=fitContour(source(arch,{lead:300}))
+  const same=matchContours(early,early)
+  const other=matchContours(late,early)
+  const graph=[new Map([[1,[same]],[2,[same]]]),new Map(),new Map()]
+  assert.deepEqual(commonContours(graph),[])
+  graph[1].set(2,[other])
+  assert.deepEqual(commonContours(graph),[])
+  graph[1].set(2,[{...same,shift:4}])
+  assert.deepEqual(commonContours(graph),[])
+  const start=same.path[0][0],end=same.path.at(-1)[0]
+  const warped=same.path.map(([a,b])=>[a,b+.4*Math.sin(Math.PI*(b-start)/(end-start))])
+  graph[1].set(2,[{...same,path:warped}])
+  assert.deepEqual(commonContours(graph),[])
+  graph[1].set(2,[other,same])
+  assert.equal(commonContours(graph).length,1)
 })
