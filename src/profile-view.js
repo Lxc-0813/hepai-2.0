@@ -29,7 +29,7 @@ function profilePlayback(root, rows, prepare) {
     const box = button.closest('.excerpt')
     const notes = Array.from(box.querySelectorAll('.tone'))
     const peer = box.closest('.comparison')?.querySelectorAll('.excerpt')
-    const other = Array.from(peer || []).find(x=>x!==box)?.querySelectorAll('.tone')
+    const other = Array.from(peer || []).find(x=>x!==box)?.querySelectorAll('.tone.featured')
     let last = -1
     function follow() {
       if (current!==request) return
@@ -39,12 +39,18 @@ function profilePlayback(root, rows, prepare) {
         resetNotes()
         if (i>=0) {
           notes[i].classList.add('sounding')
-          other?.[i]?.classList.add('aligned')
+          const linked=other?.[notes[i].dataset.match]
+          linked?.classList.add('aligned')
           const scroller = notes[i].parentElement
           const x = notes[i].getBoundingClientRect().left-scroller.getBoundingClientRect().left
           if (x<0 || x+notes[i].offsetWidth>scroller.clientWidth)
             scroller.scrollLeft += x-scroller.clientWidth/2
-          if (other) other[i].parentElement.scrollLeft = scroller.scrollLeft
+          if (linked) {
+            const strip=linked.parentElement
+            const dx=linked.getBoundingClientRect().left-strip.getBoundingClientRect().left
+            if (dx<0 || dx+linked.offsetWidth>strip.clientWidth)
+              strip.scrollLeft+=dx-strip.clientWidth/2
+          }
         }
         last = i
       }
@@ -98,7 +104,7 @@ function excerptWav(decoded,clip) {
 }
 
 function phraseNotation(clip,relative) {
-  const base = relative ? clip.notes[0].pitch : 60
+  const base = relative ? clip.notes[clip.focus??0].pitch : 60
   const key = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][base%12]+(Math.floor(base/12)-1)
   const longest = Math.max(...clip.notes.map(n=>n.end-n.start))
   const cells = clip.notes.map((n,i)=>{
@@ -108,7 +114,7 @@ function phraseNotation(clip,relative) {
     const featured = i>=clip.focus && i<clip.focus+(clip.focusLength ?? 4)
     const title = '第 '+(i+1)+' 音 · '+symbol+(octave?' '+(octave>0?'高':'低')+Math.abs(octave)+' 个八度':'')+
       ' · '+value.toFixed(2)+' 秒'+(n.beats!==undefined?' · 约 '+n.beats.toFixed(2)+' 拍':'')
-    return '<span class="tone'+(featured?' featured':'')+'" data-start="'+(n.start-clip.start)+
+    return '<span class="tone'+(featured?' featured':'')+'" '+(featured?'data-match="'+(i-clip.focus)+'" ':'')+'data-start="'+(n.start-clip.start)+
       '" data-end="'+(n.end-clip.start)+'" title="'+title+'" aria-label="'+title+'">'+
       '<b><i class="above">'+(octave>0?dots:'')+'</i>'+symbol+'<i class="below">'+(octave<0?dots:'')+'</i></b>'+
       '<small>'+value.toFixed(2)+'</small><u style="width:'+(value/longest*90)+'%"></u></span>'
@@ -117,6 +123,7 @@ function phraseNotation(clip,relative) {
 }
 
 function phraseExample(row,clip,title,relative=false) {
+  clip=phraseContext(row.track,clip)
   if (!clip || clip.notes.length<2) return '没有可靠乐句'
   const time = stamp(clip.start)+'–'+stamp(clip.end)
   const key = 'clip-'+row.index+'-'+Math.round(clip.start*1000)+'-'+Math.round(clip.end*1000)
@@ -132,7 +139,9 @@ function phraseExample(row,clip,title,relative=false) {
   return '<div class="excerpt"><div class="phraseHead"><button class="hear" data-preview="'+key+
     '" data-row="'+row.index+'" data-from="'+clip.start+'" data-to="'+clip.end+
     '" aria-pressed="false" aria-label="试听 '+title+' '+time+'"><span>'+title+'</span><time>'+time+
-    '</time></button>'+voice+'<small>'+(clip.chords ? '' : '1 = ')+sheet.key+'</small></div>'+sheet.score+'</div>'
+    '</time></button>'+voice+'<small>回放 '+(clip.end-clip.start).toFixed(1)+' 秒'+
+    (clip.matchStart!==undefined?' · 高亮 '+(clip.matchEnd-clip.matchStart).toFixed(2)+' 秒':'')+
+    ' · '+(clip.chords ? '' : '1 = ')+sheet.key+'</small></div>'+sheet.score+'</div>'
 }
 
 function bandReport(p,name,pct) {
@@ -185,7 +194,10 @@ function renderProfile(root,p,mix) {
     (p.holdCount ? '整组中有 '+p.holdCount+' 首出现了三个短音后接一个长音的节奏，共 '+p.holds+' 处。' : '')
   const labels = ['同音','相差 1–2 半音','相差 3–4 半音','相差 5 半音以上']
   const chart = p.meanBins.map((v,i)=>'<div class="bar"><span>'+labels[i]+'</span><div><i style="width:'+pct(v)+'"></i></div><b>'+pct(v)+'</b></div>').join('')
-  const longest = p.longest.track.holds.slice().sort((a,b)=>b.sustain-a.sustain)[0]
+  const lines=p.valid.flatMap(r=>r.track.lines)
+  const typical=profileMedian(lines.map(l=>l.notes.at(-1).end-l.notes[0].start))
+  const held=p.valid.flatMap(row=>row.track.holds.map(clip=>({row,clip})))
+    .filter(x=>phraseContext(x.row.track,x.clip)).sort((a,b)=>b.clip.sustain-a.clip.sustain)[0]
   const picked = new Map()
   let motif = ''
   let suggestion = ''
@@ -208,22 +220,22 @@ function renderProfile(root,p,mix) {
       '<polyline fill="none" stroke="#1a7258" stroke-width="3" points="'+path.map((v,i)=>(22+232*i/m.steps.length)+','+y(v)).join(' ')+'"/>'+
       path.map((v,i)=>'<circle cx="'+(22+232*i/m.steps.length)+'" cy="'+y(v)+'" r="6" fill="'+(i===m.steps.length?'#ed744a':'#164738')+'" stroke="#faf9ef" stroke-width="3"/>').join('')+'</svg>'
     for (const [row,found] of m.group) picked.set(row,{clip:found[0],label:'相似乐句'})
-    motif = '<div class="motif"><div><h3>'+m.size+' 首里出现相似的 '+path.length+' 音乐句</h3><p>'+words+'。'+
-      '整句音程相同，'+(m.error<=.1 ? '时值比例也接近。' : '部分音符的时值有差异。')+
-      '</p></div>'+svg+'<div class="comparison"><p>各句首音记作 1，按列对照。橙色是正在播放的音，描边标出另一句的对应音。</p>'+
+    motif = '<div class="motif"><div><h3>'+m.size+' 首里出现相似的 '+path.length+' 音局部动机</h3><p>'+words+'。'+
+      '高亮部分音程相同，'+(m.error<=.1 ? '时值比例也接近。' : '部分音符的时值有差异。')+
+      '</p></div>'+svg+'<div class="comparison"><p>浅绿标出匹配部分，以其首音记作 1。前后音符仅提供上下文。橙色跟随播放，描边标出另一句的对应音。</p>'+
       m.examples.map(x=>replay(x.row,x.clip,name(x.row),true)).join('')+'</div></div>'
   } else {
-    motif = '<p class="subtle">没有找到跨曲目、整句音程一致且时值比例接近的乐句。</p>'
+    motif = '<p class="subtle">没有找到能在两首歌的完整乐句中对照的相似动机。</p>'
   }
-  const hold = longest ? '<div class="hold"><h3>'+p.holdCount+' 首里出现「短、短、短、长」</h3>'+
-    '<p>前三个音各不超过 0.35 秒，第四个音至少 0.60 秒。'+name(p.longest)+' 中找到 '+p.longest.track.holds.length+
-    ' 处，浅绿标出的第四音约 '+seconds(longest.sustain)+'。</p>'+replay(p.longest,longest,name(p.longest))+'</div>' :
+  const hold = p.holdCount ? '<div class="hold"><h3>'+p.holdCount+' 首里出现「短、短、短、长」</h3>'+
+    '<p>前三个音各不超过 0.35 秒，第四个音至少 0.60 秒。</p>'+
+    (held?replay(held.row,held.clip,name(held.row)):'没有可供回听的完整乐句。')+'</div>' :
     '<p>没有检出连续三个短音接长音的片段。</p>'
   const detail = p.valid.map(row=>{
     const t = row.track, small = t.bins[0]+t.bins[1]
     const found = picked.get(row)
-    const clip = row.choice || found?.clip || t.holds[0] || t.phrases[0] || t.example
-    const label = row.choice ? '我的选择' : found?.label || (t.holds.length ? '短接长' : '乐句')
+    const clip = row.choice || found?.clip || t.primary
+    const label = row.choice ? '我的选择' : found ? '局部动机' : '试听乐句'
     return '<tr><th scope="row">'+name(row)+'</th><td>'+pct(small)+'</td><td>'+seconds(t.spacing)+'</td><td>'+t.holds.length+
       '</td><td>'+(t.bpm ?? '—')+'</td><td>'+pct(t.covered/t.duration)+'</td><td>'+replay(row,clip,label)+'</td></tr>'
   }).join('')
@@ -233,7 +245,8 @@ function renderProfile(root,p,mix) {
     '<section class="piece"><h2><em>01</em>旋律习惯</h2><div class="movement"><div><strong class="big">'+pct(small)+'</strong><h3>保持同音，或移动一两个半音</h3><p>'+
     (count>1 ? name(p.smooth)+' 里这个比例最高，达到 '+pct(p.smooth.track.bins[0]+p.smooth.track.bins[1])+'。'+
     (p.leaps.track.bins[3] ? name(p.leaps)+' 里跨度至少 5 个半音的比例最高，约 '+pct(p.leaps.track.bins[3])+'。多声部可能放大这个数字。' : '') : '只比较同一段连续发声里的相邻音。')+
-    '</p></div><div>'+chart+'</div></div><p class="subtle">识别到 '+p.phraseCount+' 个至少含四音的候选乐句。简谱上下点表示八度，数字下方为实际秒数，横条按句内最长音缩放。</p>'+motif+'</section>'+
+    '</p></div><div>'+chart+'</div></div><p class="subtle">规则分句 · '+lines.length+' 个可回听候选句'+
+    (typical?'，首音到尾音的时长中位数为 '+seconds(typical):'')+'。简谱数字下方为实际秒数，横条按句内最长音缩放。</p>'+motif+'</section>'+
     '<section class="piece"><h2><em>02</em>节奏与留白</h2><div class="movement"><div><strong class="big">'+seconds(p.spacing)+'</strong>'+
     '<h3>连续发声时，两次起音的典型间隔</h3><p>单个音的典型时长约 '+seconds(p.length)+'。这两项先取每首歌的中位数，再取整组中位数。</p></div>'+hold+
     '</div><p class="subtle">可估速片段占总时长的 '+pct(p.tempoCoverage)+'。'+p.tempoCount+' 首达到下面的速度展示条件。'+
@@ -243,7 +256,7 @@ function renderProfile(root,p,mix) {
     '<div class="tableWrap"><table><thead><tr><th>歌曲</th><th>同音或小步</th><th>起音间隔</th><th>短接长</th><th>BPM</th><th>估速覆盖</th><th>片段</th></tr></thead><tbody>'+detail+'</tbody></table></div>'+skipped+'</section>'+
     '<div class="method"><b>如何读这份报告</b><p>使用'+(mix?'分离后的人声':'清唱或独奏音轨')+'，每首歌等权。只描述这次选择的歌曲，未使用播放次数、听歌历史或其他听众数据。'+
     '短句相似不能证明歌曲有关联。合唱、伴奏残留和颤音可能引起八度或分音误差。</p>'+
-    '<p>按休止、未识别段、空隙和相对长音分句。自动分句可能受换气、漏音影响。相似乐句至少含四音、三个不同音高，整句音程一致、时值和起音间隔的比例接近，每首只计一次。速度需覆盖至少 8 秒和全曲的 30%，且其中至少 60% 集中在候选速度上下 4 BPM 内。— 表示证据不足。</p></div>'
+    '<p>依据停顿、局部起音间隔、长音、音高和可用拍点综合分句。短暂丢音可跨过，首尾留少量回放余量。高亮动机至少含四音、三个不同音高，音程一致、相对节奏接近。上下文不计入匹配，每首只计一次。速度需覆盖至少 8 秒和全曲的 30%，且其中至少 60% 集中在候选速度上下 4 BPM 内。— 表示证据不足。</p></div>'
   stopPreview = profilePlayback(root,p.rows,async (file,clip)=>excerptWav(await decodePreview(file),clip))
 }
 
@@ -288,7 +301,8 @@ async function exportProfile(withAudio,list) {
     sheet.querySelector('.rateLine').remove()
     sheet.querySelector('#clipInfo').textContent = '简谱按 1 = C4 标注。乐句起止时间对应原始文件，此报告不含音频。'
     const hint = sheet.querySelector('.comparison p')
-    if (hint) hint.textContent = '两段乐句各以首音记作 1，按列对照相同位置的音。'
+    if (hint) hint.textContent = '浅绿标出匹配部分，各以其首音记作 1。前后音符仅提供上下文。'
+    for(const info of sheet.querySelectorAll('.phraseHead small')) info.textContent=info.textContent.replace(/^回放 /,'片段 ')
     for (const button of buttons) {
       if (button.dataset.voice) {button.remove();continue}
       const text = document.createElement('span')

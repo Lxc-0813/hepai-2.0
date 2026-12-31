@@ -405,8 +405,8 @@ button.hear[aria-pressed=true]::before{content:"■"}
 <button id="saveVotes" hidden>保存本机盲听记录（含曲名）</button>
 </section></div></details>
 <details class="panel" id="editExamples">
-<summary>调整报告中的乐句示例</summary>
-<p>如果自动选的片段不合适，可以回听同一首歌中的其他候选句。「就是这段」只改变逐首示例，整个歌单的统计保持不变。</p>
+<summary>逐首浏览乐句 · 调整报告示例</summary>
+<p>按时间浏览整首歌的候选句，查看切分依据。选「就是这段」只改变逐首示例，整个歌单的统计保持不变。</p>
 <div class="toolbar"><select id="chooseSong" aria-label="选择曲目"></select>
 <select id="choosePhrase" aria-label="选择乐句"></select></div>
 <div id="candidate"></div>
@@ -468,6 +468,6 @@ button.hear[aria-pressed=true]::before{content:"■"}
 </section>
 <footer>建议使用 WAV、MP3 或浏览器支持的其他音频，单个文件不超过 80 MB、10 分钟。<br>歌曲模式在本机运行 Spleeter。和声、混响和伴奏残留可能影响识别。简谱按实际时间排列，默认 1=C4，未推断拍号与小节。有效帧占比不代表准确率。</footer>
 </main>
-<script src="local/engine.js"></script><script src="src/pitch.js"></script><script src="src/score.js"></script><script src="src/rhythm.js"></script><script src="src/evaluate.js"></script><script src="src/separate.js"></script><script src="src/arrangement.js"></script><script src="src/profile.js"></script><script src="src/playlist.js"></script><script src="src/app.js"></script><script src="src/profile-view.js"></script><script src="src/batch.js"></script><script src="src/mapping.js"></script><script src="src/preferences.js"></script><script src="src/preference-panel.js"></script>
+<script src="local/engine.js"></script><script src="src/pitch.js"></script><script src="src/score.js"></script><script src="src/rhythm.js"></script><script src="src/evaluate.js"></script><script src="src/separate.js"></script><script src="src/arrangement.js"></script><script src="src/phrase-rules.js"></script><script src="src/profile.js"></script><script src="src/playlist.js"></script><script src="src/app.js"></script><script src="src/profile-view.js"></script><script src="src/batch.js"></script><script src="src/mapping.js"></script><script src="src/preferences.js"></script><script src="src/preference-panel.js"></script>
 <script src="src/cloud.js"></script>
 </body></html>
