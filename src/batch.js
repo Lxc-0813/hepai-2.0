@@ -113,7 +113,7 @@ async function processPlaylist(list) {
       queue.scrollTop = queue.children[pending[i+1].index].offsetTop - queue.offsetTop
     }
   }
-  const result = listeningProfile(list.rows,phraseContext)
+  const result = listeningProfile(list.rows,phraseContext,discoverPatterns)
   if (list.manifest) showListOutcome(list)
   field('queueBox').open = !result.valid.length
   field('batchStatus').hidden = progress.hidden = true

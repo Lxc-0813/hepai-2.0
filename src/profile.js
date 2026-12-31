@@ -141,13 +141,14 @@ function samplePhrasePairs(valid,random=Math.random,context) {
   return result
 }
 
-function listeningProfile(rows,context) {
+function listeningProfile(rows,context,discover) {
   const valid = rows.filter(r=>r.track && !r.track.reason && !r.omitted)
   const sum = f => valid.reduce((v,r)=>v+f(r.track),0)
   const duration = sum(t=>t.duration)
   const meanBins = [0,1,2,3].map(i=>sum(t=>t.bins[i])/(valid.length||1))
   const small = t => t.bins[0]+t.bins[1]
-  const groups = groupPhrases(valid,context)
+  const patterns=discover?.(valid)
+  const groups = patterns ? new Map() : groupPhrases(valid,context)
   // Require every counted track to match the same complete reference
   // phrase, including the release of its last note.
   let motif = null
@@ -176,7 +177,7 @@ function listeningProfile(rows,context) {
   }
   const by = f => valid.slice().sort((a,b)=>f(b.track)-f(a.track))
   const byHolds = by(t=>t.holds.length)
-  return {rows,valid,duration,meanBins,motif,
+  return {rows,valid,duration,meanBins,motif,patterns,
     tempoCoverage:duration ? sum(t=>t.covered)/duration : 0,
     tempoCount:sum(t=>Number(t.bpm!==null)),
     smallCount:sum(t=>Number(small(t)>.5)), pairs:sum(t=>t.pairs),

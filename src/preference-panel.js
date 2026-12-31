@@ -117,7 +117,7 @@ function showPreferences(list,profile) {
     if (!kept.size) return put('includeState','请至少保留一首。')
     for (const row of eligible) row.omitted=!kept.has(row.index)
     clearPreferences()
-    const next=listeningProfile(list.rows,phraseContext)
+    const next=listeningProfile(list.rows,phraseContext,discoverPatterns)
     renderProfile(field('profileSheet'),next,list.mix)
     showPreferences(list,next)
   })
@@ -132,12 +132,12 @@ function showPreferences(list,profile) {
     field('drawExamples').disabled=Boolean(next)
     field('saveAudit').hidden=!done
     put('auditStats',audit.length ? (next?'第 '+(done+1)+' / '+audit.length+' 对':'核听完成')+
-      ' · 已核听 '+done+' 对，听出共同点 '+hit+' 对，句界错误 '+bad+' 对。' : '没有可在完整乐句中对照的相似动机。')
+      ' · 已核听 '+done+' 对，听出共同点 '+hit+' 对，句界错误 '+bad+' 对。' : '没有可核听的跨曲相似组。')
     field('auditAudio').innerHTML=next ? next.examples.map((x,i)=>
       phraseExample(x.row,x.clip,i?'B':'A',true)).join('') : ''
   }
   bind('drawExamples','click',()=>{
-    audit=samplePhrasePairs(profile.valid,Math.random,phraseContext)
+    audit=samplePatternPairs(profile.patterns)
     records=[]
     reviewNext()
   })
@@ -146,7 +146,7 @@ function showPreferences(list,profile) {
     if (!result || !entry) return
     records.push({result,phrases:entry.examples.map(({row,clip})=>{
       const line=phraseContext(row.track,clip)
-      return {name:row.name,start:clip.start,end:clip.end,playStart:line.start,playEnd:line.end}
+      return {name:row.name,start:clip.notes[0].start,end:clip.notes.at(-1).end,playStart:line.start,playEnd:line.end}
     })})
     reviewNext()
   })
@@ -155,7 +155,7 @@ function showPreferences(list,profile) {
   const preview=()=>{
     stop()
     const clip=chosen()
-    field('candidate').innerHTML=clip ? phraseExample(current(),clip,'试听乐句') : '未找到适合回听的完整乐句。'
+    field('candidate').innerHTML=clip ? phraseExample(current(),clip,'试听所选片段') : '未找到适合回听的完整乐句。'
     field('pinPhrase').disabled=!clip
     field('anotherPhrase').disabled=candidates.length<2
     put('choiceState',clip?'第 '+(candidates.indexOf(clip)+1)+' / '+candidates.length+' 句 · '+

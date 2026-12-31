@@ -17,10 +17,12 @@ page.on('pageerror',e=>errors.push(e.message))
 page.on('request',r=>{if(/^https?:/.test(r.url())) errors.push('unexpected network request')})
 const input=(name,buffer,mimeType='audio/wav')=>({name,mimeType,buffer:Buffer.from(buffer)})
 const sample=(base,name)=>{
-  const data=Float32Array.from({length:44100*9},(_,i)=>{
-    const time=i/44100, pos=time%1.5, k=Math.floor(pos/.25)
-    if (k>=5 || pos%.25>=.22) return 0
-    return .26*Math.sin(2*Math.PI*base*2**(k/12)*(pos%.25))
+  // A single triangular test sweep at three frequencies. The old repeated
+  // 5-note bursts are unsuitable as evidence for a whole-phrase comparison.
+  const data=Float32Array.from({length:44100*8},(_,i)=>{
+    const time=i/44100, phase=time%.5, step=Math.floor(time/.5)
+    if(phase>=.47)return 0
+    return .26*Math.sin(2*Math.PI*base*2**(-Math.abs(step-8)/12)*phase)
   })
   return input(name,pcmWav(data))
 }
@@ -36,19 +38,23 @@ try {
   const first=sample(220,'item-a.wav')
   await page.setInputFiles('#many',[first,sample(330,'item-b.wav'),sample(440,'item-c.wav'),
     first,input('invalid.wav','bad')])
-  await page.waitForSelector('#profileSheet tbody tr')
+  await page.waitForSelector('#profileSheet tbody tr',{state:'attached'})
   assert.equal(await page.locator('#profileSheet tbody tr').count(),3)
   const context=await page.locator('#profileSheet .comparison .excerpt').evaluateAll(items=>items.map(item=>{
     const button=item.querySelector('[data-preview]')
     return {span:button.dataset.to-button.dataset.from,featured:item.querySelectorAll('.featured').length,
       count:item.querySelectorAll('.tone').length}
   }))
-  assert.equal(context.length,2)
-  assert.ok(context.every(x=>x.span>=3.5 && x.featured>=4 && x.featured<x.count))
+  assert.equal(context.length,3)
+  assert.ok(context.every(x=>x.span>=3.5 && x.featured>=1 && x.featured<x.count && x.count>=7))
+  assert.equal(await page.locator('.trackDetails[open]').count(),0)
+  await page.waitForFunction(()=>document.querySelector('.strength')?.textContent!=='候选')
+  assert.match(await page.textContent('.controlResult'),/随机重排 99 次/)
+  assert.equal(await page.locator('.family .featured').first().evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 234, 0)')
   await page.click('#editExamples>summary')
   assert.match(await page.innerText('#choiceState'),/音符覆盖/)
   await page.click('#pinPhrase')
-  assert.match(await page.innerText('#profileSheet tbody tr:first-child'),/我的选择/)
+  assert.match(await page.textContent('#profileSheet tbody tr:first-child'),/我的选择/)
   await page.click('#editExamples>summary')
   assert.ok(await page.isVisible('#retryBatch'))
   await page.click('#matchPanel>summary')
@@ -70,9 +76,11 @@ try {
   const file=await save('#saveClips')
   await copyFile(file,exported)
   await page.goto(pathToFileURL(exported).href)
-  await page.locator('.comparison .hear').first().click()
+  await page.locator('.comparison [data-sequence]').first().click()
   await page.waitForSelector('.comparison .aligned')
-  assert.equal(await page.locator('.comparison .featured.aligned').count(),1)
+  assert.equal(await page.locator('.comparison .aligned').count(),2)
+  await page.locator('.comparison [data-sequence]').first().click()
+  assert.equal(await page.locator('.comparison .sounding').count(),0)
   await page.setViewportSize({width:390,height:844})
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
   await page.goto(url)
