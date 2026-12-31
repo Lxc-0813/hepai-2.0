@@ -33,6 +33,199 @@ function segmentPhrases(events) {
   return phrases
 }
 
+// B. A sparse self-similarity matrix over candidate phrases. Kept self-contained
+// so the browser and the offline worker execute exactly the same algorithm.
+function repetitionPhrases(events, rhythm, chroma) {
+  const notes=events.filter(n=>Number.isFinite(n.pitch) && n.end-n.start>=.095)
+  if (notes.length<4) return []
+  const beats=rhythm?.beats || [], bins=32
+  function beatAt(t) {
+    let lo=0, hi=beats.length
+    while (lo<hi) {
+      const mid=(lo+hi)>>1
+      if (beats[mid]<t) lo=mid+1
+      else hi=mid
+    }
+    return lo
+  }
+  const edges=notes.map((n,i)=>{
+    if (!i) return 1
+    const last=notes[i-1], gap=n.start-last.end, k=beatAt(n.start)
+    const close=Math.min(n.start-(beats[k-1] ?? -Infinity),(beats[k] ?? Infinity)-n.start)
+    return Math.min(1,Math.max(0,gap)/.68 + (last.end-last.start>=.55 ? .28 : 0) +
+      (close<.075 ? .12 : 0) + (Math.abs(n.pitch-last.pitch)>=4 ? .09 : 0))
+  })
+  edges.push(1)
+  // Retain plausible alternative boundaries. Short unvoiced intervals can
+  // be internal to a phrase. Do not interpolate across an instrumental break.
+  const blocks=[], cuts=[0]
+  for (let i=1;i<=notes.length;i++) {
+    if (i===notes.length || notes[i].start-notes[i-1].end>=1.25) {
+      cuts.push(i)
+      blocks.push(cuts.splice(0))
+      cuts.push(i)
+      continue
+    }
+    const j=cuts.at(-1)
+    if (notes[i].start-notes[j].start>=.84 || edges[i]>=.65) cuts.push(i)
+    else if (cuts.length>1 && edges[i]>edges[j]) cuts[cuts.length-1]=i
+  }
+  function describe(a,b) {
+    const start=notes[a].start, end=notes[b-1].end, length=end-start
+    const grid=[start,...beats.slice(beatAt(start+.12),beatAt(end-.12)),end]
+    const metered=grid.length>=5 && grid.every((t,i)=>!i || t-grid[i-1]<=1.05)
+    const pitch=[], attack=[], harmony=[]
+    let idx=a, voiced=0, low=Infinity, high=-Infinity
+    for (let h=0;h<bins;h++) {
+      const u=(h+.5)/bins, v=u*(grid.length-1), q=Math.floor(v)
+      const t=metered ? grid[q]+(v-q)*(grid[q+1]-grid[q]) : start+u*length
+      while (idx+1<b && notes[idx+1].start<=t) idx++
+      const note=notes[idx], active=t<note.end
+      pitch.push(active ? note.pitch : null)
+      attack.push(active && t-note.start<.12)
+      harmony.push(chroma?.[Math.floor(t*2)])
+      if (active) {
+        voiced++
+        low=Math.min(low,note.pitch)
+        high=Math.max(high,note.pitch)
+      }
+    }
+    return {a,b,start,end,length,metered,pitch,attack,harmony,voiced,range:high-low,
+      edge:(edges[a]+edges[b])/2,links:[]}
+  }
+  // Compare the diagonal of aligned sub-beat samples. One global pitch
+  // shift per pair. The accompaniment alone can never qualify a match.
+  const histogram=new Uint8Array(129)
+  function score(x,y) {
+    if (Math.min(x.range,y.range)<3 || Math.min(x.voiced,y.voiced)<16) return 0
+    histogram.fill(0)
+    let shift=0, mode=0, common=0, active=0
+    for (let i=0;i<bins;i++) {
+      const a=x.pitch[i], b=y.pitch[i]
+      if (a!==null || b!==null) active++
+      if (a===null || b===null) continue
+      common++
+      const d=Math.round(b-a), count=++histogram[d+64]
+      if (count>mode) {shift=d;mode=count}
+    }
+    if (common<.64*active || mode<Math.max(9,.48*common)) return 0
+    let melody=0, attacks=0, total=0, harmony=0, frames=0
+    const matching=new Set()
+    for (let i=0;i<bins;i++) {
+      const a=x.pitch[i], b=y.pitch[i]
+      if (x.attack[i] || y.attack[i]) total++
+      if (x.attack[i] && y.attack[i]) attacks++
+      if (a===null || b===null) continue
+      const error=Math.abs(b-a-shift)
+      melody+=error<.5 ? 1 : error<=1 ? .63 : error<=2 ? .2 : 0
+      if (error<.5) matching.add(a)
+      const c=x.harmony[i], d=y.harmony[i]
+      if (!c || !d) continue
+      for (let j=0;j<12;j++) harmony+=Math.min(c[j],d[(j+shift+72)%12])
+      frames++
+    }
+    if (matching.size<3 || melody/common<.74) return 0
+    const timing=total ? attacks/total : .5
+    const s=.73*melody/common+.15*common/active+.12*timing
+    const result=frames>=6 ? .94*s+.06*harmony/frames : s
+    return result>=.79 ? Math.min(1,result) : 0
+  }
+  const windows=[]
+  for (const block of blocks) {
+    for (let i=0;i<block.length-1;i++) {
+      const a=block[i], best=new Map()
+      for (let j=i+1;j<block.length;j++) {
+        const b=block[j], length=notes[b-1].end-notes[a].start
+        if (length>12.5) break
+        if (length<3.6 || b-a<4) continue
+        // One strong ending per scale. No fixed number of notes.
+        const scale=length<6 ? 5 : length<9 ? 8 : 11
+        const strength=edges[b]-.08*Math.abs(length-scale)
+        if (!best.has(scale) || strength>best.get(scale).strength) best.set(scale,{b,strength})
+      }
+      for (const {b} of best.values()) {
+        const x=describe(a,b)
+        if (x.voiced>=bins*.45 && x.range>=2) windows.push(x)
+      }
+    }
+  }
+  // Transfer strong boundary evidence from another rendition. Keep one
+  // partner per overlapping region rather than counting sliding windows.
+  const overlap=(x,y)=>x.start<y.end && y.start<x.end
+  function link(x,y,similarity) {
+    const quality=similarity+.09*y.edge
+    if (x.links.some(p=>overlap(p.y,y) && p.quality>=quality)) return
+    x.links=x.links.filter(p=>!overlap(p.y,y))
+    x.links.push({y,similarity,quality})
+    x.links.sort((a,b)=>b.quality-a.quality)
+    if (x.links.length>4) x.links.pop()
+  }
+  windows.sort((x,y)=>x.length-y.length)
+  for (let i=0;i<windows.length;i++) {
+    const x=windows[i]
+    for (let j=i+1;j<windows.length;j++) {
+      const y=windows[j]
+      if (x.length<.73*y.length) break
+      if (overlap(x,y)) continue
+      const s=score(x,y)
+      if (s) {link(x,y,s);link(y,x,s)}
+    }
+  }
+  for (const x of windows) {
+    const support=x.links[0]
+    x.rank=.34*x.edge+.14*x.voiced/bins+.10*Math.min(1,x.range/9)-
+      .036*Math.abs(x.length-7.5)+(support ? .75*support.quality+.035*x.links.length : 0)
+  }
+  windows.sort((x,y)=>y.rank-x.rank || x.start-y.start)
+  const taken=[], selected=[]
+  const clip=x=>({start:x.start,end:x.end,notes:notes.slice(x.a,x.b),metered:x.metered})
+  for (const x of windows) {
+    if (taken.some(y=>overlap(x,y))) continue
+    const peers=x.links.filter(p=>!taken.some(y=>overlap(p.y,y)))
+    if (x.links.length && !peers.length) continue
+    taken.push(x,...peers.map(p=>p.y))
+    selected.push({...clip(x),repeats:peers.map(p=>({...clip(p.y),similarity:p.similarity}))})
+    if (selected.length===15) break
+  }
+  return selected.sort((x,y)=>Number(!!y.repeats.length)-Number(!!x.repeats.length))
+}
+
+// A fragment can be shorter than the musical unit being replayed.
+// Keep its actual match bounds distinct from the listening context.
+function listeningContext(track,clip) {
+  if (!clip || clip.chords || clip.repeats || clip.similarity!=null) return clip
+  const focus=clip.focus ?? 0, length=clip.focusLength ?? (clip.focus==null ? clip.notes.length : 4)
+  const first=clip.notes[focus], last=clip.notes[focus+length-1]
+  if (!first || !last) return clip
+  for (const phrase of track.passages || []) {
+    for (const x of [phrase,...phrase.repeats]) {
+      if (x.start>clip.start || x.end<clip.end) continue
+      const at=x.notes.findIndex(n=>n.start===first.start)
+      if (at<0 || !clip.notes.slice(focus,focus+length).every((n,i)=>x.notes[at+i]?.start===n.start)) continue
+      return {...x,focus:at,focusLength:length,matchStart:first.start,matchEnd:last.end}
+    }
+  }
+  // A baseline motif may fall between the selected windows. Find context
+  // within the same vocal run, without crossing a long rest or a sustained note.
+  if (clip.end-clip.start>=3.6 || !track.contextNotes) return clip
+  const ns=track.contextNotes, at=ns.findIndex(n=>n.start===clip.start)
+  if (at<0 || !clip.notes.every((n,i)=>ns[at+i]?.start===n.start)) return clip
+  let left=at, right=at+clip.notes.length, best=null
+  while (left>0 && ns[left].start-ns[left-1].end<1.25 && clip.end-ns[left-1].start<=10) left--
+  while (right<ns.length && ns[right].start-ns[right-1].end<1.25 && ns[right].end-clip.start<=10) right++
+  const edge=i=>!i || i===ns.length ? 1 :
+    Math.min(1,(ns[i].start-ns[i-1].end)*1.6+(ns[i-1].end-ns[i-1].start>=.55 ? .35 : 0))
+  for (let a=left;a<=at;a++) for (let b=at+clip.notes.length;b<=right;b++) {
+    const start=ns[a].start,end=ns[b-1].end,span=end-start
+    if (span<3.6 || span>10) continue
+    const score=edge(a)+edge(b)-.17*Math.abs(span-7.5)-.035*Math.abs((clip.start-start)-(end-clip.end))
+    if (!best || score>best.score) best={score,a,b,start,end}
+  }
+  if (!best) return clip
+  return {start:best.start,end:best.end,notes:ns.slice(best.a,best.b),
+    focus:at+focus-best.a,focusLength:length,matchStart:first.start,matchEnd:last.end}
+}
+
 function profileTrack({duration,coverage,rhythm,events,band}) {
   const lengths = [], spacing = [], bins = [0,0,0,0], phrases = [], holds = []
   const runs = segmentPhrases(events)
@@ -80,7 +273,13 @@ function profileTrack({duration,coverage,rhythm,events,band}) {
   const reason = coverage < .15 ? '稳定音高不足 15%' : pairs < 12 ? '连续音程不足 12 组' : ''
   const timing = [0,0,0,0]
   for (const s of spacing) timing[s<.2 ? 0 : s<.3 ? 1 : s<.5 ? 2 : 3]++
-  return {duration, coverage, covered, bpm, pairs, reason, count:lengths.length,band,
+  const passages=reason ? [] : repetitionPhrases(events,rhythm,band?.frames)
+  if (band?.frames) {
+    band={...band}
+    delete band.frames
+  }
+  const contextNotes=reason ? [] : events.filter(n=>Number.isFinite(n.pitch) && n.end-n.start>=.095)
+  return {passages,contextNotes,duration, coverage, covered, bpm, pairs, reason, count:lengths.length,band,
     timing:timing.map(v=>v/(pairs||1)),
     bins:bins.map(n=>n/(pairs||1)), spacing:profileMedian(spacing), length:profileMedian(lengths),
     holds, phrases, example, phraseCount:runs.filter(r=>r.length>=4).length}
@@ -177,4 +376,4 @@ function listeningProfile(rows) {
     smooth:by(small)[0], leaps:by(t=>t.bins[3])[0], longest:byHolds[0]}
 }
 
-if (typeof module !== 'undefined') module.exports = {profileTrack,listeningProfile,segmentPhrases,samplePhrasePairs}
+if (typeof module !== 'undefined') module.exports = {repetitionPhrases,listeningContext,profileTrack,listeningProfile,segmentPhrases,samplePhrasePairs}

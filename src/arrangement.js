@@ -5,7 +5,7 @@ function arrangement(samples,pulses,rate=44100) {
   const buffer = new Float64Array(size)
   const hann = Float64Array.from(buffer,(_,i)=>.5-.5*Math.cos(2*Math.PI*i/size))
   const coeff = Array.from({length:43},(_,i)=>2*Math.cos(2*Math.PI*440*2**((i+36-69)/12)*10/rate))
-  const timeline = [], global = new Float64Array(12)
+  const frames = [], timeline = [], global = new Float64Array(12)
   const powers = [0,0,0], counts = [0,0,0]
   const duration = samples.length/rate
   let voiced = 0
@@ -37,6 +37,7 @@ function arrangement(samples,pulses,rate=44100) {
     const sum=chroma.reduce((a,b)=>a+b,0)
     if (!sum) continue
     for(let k=0;k<12;k++) chroma[k]/=sum
+    frames[frame]=Array.from(chroma)
     let top=0, second=0, chord=null
     for(let root=0;root<12;root++) for(const minor of [false,true]) {
       const triad=[chroma[root],chroma[(root+(minor?3:4))%12],chroma[(root+7)%12]]
@@ -108,7 +109,7 @@ function arrangement(samples,pulses,rate=44100) {
   }
   const averages=powers.map((v,i)=>v/(counts[i]||1))
   const energy=averages.every(v=>v>=1e-6) ? 10*Math.log10(averages[2]/averages[0]) : null
-  return {coverage, key, functions, motion:reliable ? motion.map(v=>v/pairs) : null,clip,
+  return {frames, coverage, key, functions, motion:reliable ? motion.map(v=>v/pairs) : null,clip,
     changeCount:changes.length, energy, pulseRate:duration>=8 ? pulses.length/duration : null}
 }
 

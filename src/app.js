@@ -82,10 +82,18 @@ async function processAudio({data:{channels, assets, pulses, band, summaryOnly}}
         // audio in the statistics object that is used for comparison.
         const voices=new Map()
         if (band && !track.reason) {
-          for (const clip of [track.example,...track.phrases,...track.holds]) {
-            if (!clip || clip.notes.length<2 || voices.has(clip.start)) continue
+          // Bound retained PCM across a playlist. All remaining clips
+          // are still playable from the original file on demand.
+          let budget=48*12000
+          const excerpts=track.passages.flatMap(x=>[x,...x.repeats])
+          for (const clip of [...excerpts,track.example,...track.phrases,...track.holds]) {
+            if (!clip || clip.notes.length<2) continue
+            const key=clip.start+':'+clip.end
+            if (voices.has(key)) continue
             const data=channels[0].subarray(Math.round(clip.start*12000),Math.round(clip.end*12000))
-            voices.set(clip.start,pcmWav(data,12000))
+            if (data.length>budget) continue
+            budget-=data.length
+            voices.set(key,pcmWav(data,12000))
           }
         }
         self.postMessage({track,voices},Array.from(voices.values()))
@@ -99,7 +107,7 @@ async function processAudio({data:{channels, assets, pulses, band, summaryOnly}}
 function audioWorker() {
   const code = [createSeparator, separate, pcmWav, analyzePitch, articulate, transcribe,
     backingPulses, estimateRhythm, arrangement, beatAccents,
-    profileMedian, segmentPhrases, profileTrack, processAudio]
+    profileMedian, segmentPhrases, repetitionPhrases, profileTrack, processAudio]
     .map(fn => fn.toString()).join('\n') + '\nself.onmessage=processAudio'
   const url = URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
   try { return new Worker(url) } finally { URL.revokeObjectURL(url) }

@@ -73,7 +73,7 @@ function showPreferences(list,profile) {
   const label=row=>row.songId?row.name:row.name.replace(/\.[^.]+$/,'')
   const put=(id,text)=>{field(id).textContent=text}
   const pct=v=>(100*v).toFixed(1)+'%'
-  const sample=row=>row.choice || row.track.holds[0] || row.track.phrases[0] || row.track.example
+  const sample=row=>row.choice || row.track.passages[0] || row.track.holds[0] || row.track.phrases[0] || row.track.example
   const hideComparison=()=>{
     stop()
     pair=[]
@@ -134,7 +134,7 @@ function showPreferences(list,profile) {
     put('auditStats',audit.length ? (next?'第 '+(done+1)+' / '+audit.length+' 对':'核听完成')+
       ' · 已核听 '+done+' 对，听出共同点 '+hit+' 对，句界错误 '+bad+' 对。' : '没有满足整句匹配条件的歌曲对。')
     field('auditAudio').innerHTML=next ? next.examples.map((x,i)=>
-      phraseExample(x.row,x.clip,i?'B':'A',true)).join('') : ''
+      phraseExample(x.row,listeningContext(x.row.track,x.clip),i?'B':'A',true)).join('') : ''
   }
   bind('drawExamples','click',()=>{
     audit=samplePhrasePairs(profile.valid)
@@ -160,12 +160,13 @@ function showPreferences(list,profile) {
   const chooseSong=()=>{
     const t=current().track
     const map=new Map()
-    for(const clip of [t.example,...t.phrases,...t.holds])
+    const passages=t.passages.flatMap(x=>[x,...x.repeats])
+    for(const clip of (passages.length ? passages : [t.example,...t.phrases,...t.holds]))
       if(clip && clip.notes.length>=2) map.set(clip.start,clip)
     candidates=Array.from(map.values()).sort((a,b)=>a.start-b.start)
     field('choosePhrase').replaceChildren()
     for(const [i,c] of candidates.entries())
-      field('choosePhrase').add(new Option(stamp(c.start)+'–'+stamp(c.end)+' · '+c.notes.length+' 音',i))
+      field('choosePhrase').add(new Option(stamp(c.start)+'–'+stamp(c.end)+' · '+c.notes.length+' 音'+(c.repeats?.length?' · 有重复':c.similarity?' · 另一次出现':''),i))
     const selected=candidates.indexOf(current().choice)
     if(selected>=0) field('choosePhrase').selectedIndex=selected
     preview()
