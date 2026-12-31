@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' file:">
+<title>合拍 · 重复乐句核听</title>
+<style>
+:root{--ink:#133d35;--sub:#58736c;--soft:#edf3ea;--paper:#fff;--line:#dce6dd;--accent:#bd4a21}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5ed;color:var(--ink);font:14px/1.6 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1200px;margin:auto;padding:22px}
+header,.flex,nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:22px}
+h1,h2,h3,p{margin:0}
+h1{font-size:24px;letter-spacing:-.03em}h2{font-size:23px}h3{font-size:15px}
+small,.sub{color:var(--sub);font-size:13px}
+b.mark{color:var(--accent);letter-spacing:.12em;font-size:12px}
+button,input,select{color:inherit;background:white;border:1px solid #cbd9cf;font:inherit;padding:7px 13px;border-radius:10px;max-width:100%}
+button,select{cursor:pointer}
+button:hover{background:#edf4e9;border-color:#91ab99}
+button[aria-pressed=true],button.primary{background:#145a49;border-color:#145a49;color:white}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #e8a568}
+.stats{border-radius:18px;padding:20px 24px;background:#133d35;color:#fff;display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.stats div{display:flex;flex-direction:column;gap:3px;color:#cbdfd4;font-size:13px}
+.stats strong{font-size:25px;color:#fff;font-weight:560}
+.stats div:last-child strong{color:#ffcc9a}
+.layout{display:grid;grid-template-columns:minmax(242px,30%) minmax(0,1fr);gap:16px}
+aside,article{background:white;border:1px solid var(--line);border-radius:18px;padding:20px;min-width:0}
+aside{padding:14px}
+aside select,input{width:100%;margin-bottom:8px}
+#songs{max-height:min(73vh,800px);overflow:auto;overscroll-behavior:contain}
+#songs button{display:block;width:100%;text-align:left;border:0;margin:2px 0;padding:11px}
+#songs b,#songs small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#songs [aria-pressed=true]{background:#e6f2e8;color:#144f43;box-shadow:inset 3px 0 #2f896d}
+nav{margin:15px 0}
+#candidates{flex:1;min-width:150px}
+.row{background:#f7f9f5;border-radius:14px;padding:12px 14px;margin:10px 0}
+.row.active{outline:2px solid #379279}
+.row .flex{justify-content:space-between}
+.row svg{width:100%;height:82px;display:block;margin-top:10px}
+.row button{background:transparent;border:0;padding:3px 0;font-weight:650}
+.row.active button{color:var(--accent)}
+#cue{min-height:24px;color:#a43f1f}
+#msg{margin:7px 0}
+footer{padding:16px 0;color:var(--sub)}
+#vote{border-top:1px solid var(--line);padding-top:15px;margin-top:12px}
+#vote h3{margin-right:5px}
+#skipped{margin-top:15px}
+@media(max-width:740px){
+main{padding:12px}.layout{grid-template-columns:minmax(0,1fr)}
+#songs{max-height:150px}article{padding:14px}.stats{grid-template-columns:1fr 1fr;padding:16px}
+.stats strong{font-size:21px}h1,h2{font-size:20px}aside{padding:10px}header{margin-bottom:12px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><div><b class="mark">合拍  /  实验 B</b><h1>同一首歌，哪里又唱了一遍？</h1></div>
+<div class="flex"><span id="count" class="sub"></span><button id="save">导出核听记录</button></div></header>
+<div class="stats" id="stats"></div>
+<div class="layout">
+<aside>
+<input type="search" id="query" placeholder="搜索歌曲、歌手或文件名" aria-label="搜索">
+<select id="filter" aria-label="筛选曲目"><option value="all">全部有效曲目</option><option value="repeat">有重复线索</option><option value="solo">未发现重复</option><option value="todo">尚未核听</option></select>
+<div id="songs"></div>
+</aside>
+<article>
+<div class="flex" style="justify-content:space-between"><h2 id="title"></h2><span class="sub" id="duration"></span></div>
+<p id="artist" class="sub"></p>
+<nav><select id="candidates" aria-label="切换候选乐句"></select><button id="next">下一首 →</button></nav>
+<div class="flex"><button id="both" class="primary">依次听两处</button><button id="stop">停止</button>
+<button id="old">听旧版示例</button>
+<select id="rate" aria-label="播放速度"><option value="1">原速</option><option value=".8">0.8 倍</option><option value=".65">0.65 倍</option></select></div>
+<p id="msg" class="sub"></p><p id="cue" role="status"></p>
+<div id="lanes"></div>
+<p class="sub">横轴按各句时长展开，纵轴共用音高刻度。空白处缺少稳定音高。匹配分只用于排序，重复位置可能在主歌、副歌或其他段落。</p>
+<div class="flex" id="vote"><h3>听感记录</h3><button>听得出重复</button><button>听不出</button><button>句界不自然</button><button>撤销</button></div>
+</article>
+</div>
+<details id="skipped"><summary></summary><div></div></details>
+<footer>原曲从同目录下的 audio 文件夹按需读取。核听记录仅保存在本页，关闭前可导出。旧版示例与 B 版使用同一批识别结果重新计算。</footer>
+</main>
+<script>
+const data=/*RESULTS*/null
+const el=id=>document.getElementById(id)
+const audio=new Audio()
+audio.preload='none'
+const time=t=>{
+  const n=Math.round(t*10)
+  return Math.floor(n/600)+':'+String(Math.floor(n/10)%60).padStart(2,'0')+'.'+n%10
+}
+const span=x=>x.end-x.start
+function median(xs) {
+  xs.sort((a,b)=>a-b)
+  const n=xs.length
+  return n ? ((xs[n>>1]+xs[(n-1)>>1])/2).toFixed(1)+' 秒' : '—'
+}
+const songs=data.songs, has=s=>s.passages.some(x=>x.repeats.length)
+const bestScore=x=>Math.max(0,...(x?.repeats || []).map(r=>r.similarity))
+const quality=s=>bestScore(s.passages[0])
+songs.sort((s,t)=>quality(t)-quality(s))
+const played=songs.filter(s=>s.prior && s.passages.length)
+const stats=[['纳入分析',songs.length+' / '+data.total+' 首'],['有同曲重复',songs.filter(has).length+' 首'],
+  ['旧版首选时长中位数',median(played.map(s=>span(s.prior)))],
+  ['B 版首选时长中位数',median(played.map(s=>span(s.passages[0])))]]
+for(const [label,value] of stats) {
+  const cell=document.createElement('div'), big=document.createElement('strong')
+  big.textContent=value
+  cell.append(label,big)
+  el('stats').append(cell)
+}
+el('skipped').hidden=!data.skipped.length
+el('skipped').querySelector('summary').textContent='未计入的文件 · '+data.skipped.length
+for(const r of data.skipped){
+  const p=document.createElement('p')
+  p.textContent=r.file+' · '+r.reason
+  el('skipped').querySelector('div').append(p)
+}
+const choices=new Map()
+let song, phrase, clips=[], visible=[], queue=[], current, token=0, raf, timer
+const key=()=>JSON.stringify([song.file,phrase?.start])
+const rated=s=>s.passages.some(x=>choices.has(JSON.stringify([s.file,x.start])))
+function list(){
+  const q=el('query').value.toLowerCase().trim(), filter=el('filter').value
+  visible=songs.filter(s=>(s.title+' '+s.file).toLowerCase().includes(q) &&
+    (filter==='all' || (filter==='repeat' && has(s)) || (filter==='solo' && !has(s)) || (filter==='todo' && !rated(s))))
+  el('songs').replaceChildren()
+  for(const s of visible) {
+    const b=document.createElement('button'), text=document.createElement('b'), note=document.createElement('small')
+    b.setAttribute('aria-pressed',String(song===s))
+    text.textContent=(rated(s)?'✓ ':'')+s.title
+    note.textContent=s.passages.length+' 个候选 · '+(has(s)?s.passages.filter(x=>x.repeats.length).length+' 组重复':'未发现可靠重复')
+    b.append(text,note)
+    b.onclick=()=>pick(s)
+    el('songs').append(b)
+  }
+  if(!visible.length) el('songs').textContent='没有符合条件的歌曲'
+  el('next').disabled=!visible.length
+  el('count').textContent='已标记 '+choices.size+' 个候选'
+}
+function stop(){
+  token++
+  queue=[]
+  current=null
+  cancelAnimationFrame(raf)
+  clearTimeout(timer)
+  audio.pause()
+  el('cue').textContent=''
+  for(const box of document.querySelectorAll('.active')) box.classList.remove('active')
+  for(const line of document.querySelectorAll('.cursor')) line.style.opacity=0
+}
+function play(items){
+  stop()
+  queue=items.slice()
+  const id=token
+  if(audio.getAttribute('src')!=='audio/'+encodeURIComponent(song.file)) {
+    audio.src='audio/'+encodeURIComponent(song.file)
+  }
+  async function start(){
+    if(id!==token) return
+    if(!queue.length) return stop()
+    current=queue.shift()
+    const x=current
+    const lane=clips.indexOf(x), box=el('lanes').children[lane]
+    box?.classList.add('active')
+    try{
+      audio.currentTime=x.start
+      audio.playbackRate=Number(el('rate').value)
+      await audio.play()
+    } catch(e){
+      if(id===token) {stop();el('cue').textContent='播放失败，请检查 audio 目录和浏览器的本地文件权限。'}
+      return
+    }
+    function tick(){
+      if(id!==token || current!==x) return
+      if(audio.currentTime>=x.end || audio.ended) {
+        audio.pause()
+        box?.classList.remove('active')
+        current=null
+        timer=setTimeout(start,230)
+        return
+      }
+      const t=Math.max(0,audio.currentTime-x.start)
+      el('cue').textContent=(lane<0?'旧版示例':'第 '+(lane+1)+' 处')+'　'+time(audio.currentTime)+'　/　'+time(x.end)
+      if(box) {
+        const line=box.querySelector('.cursor')
+        line.setAttribute('x',String(600*t/span(x)))
+        line.style.opacity=1
+      }
+      raf=requestAnimationFrame(tick)
+    }
+    tick()
+  }
+  start()
+}
+function draw(){
+  stop()
+  phrase=song.passages[Number(el('candidates').value)]
+  clips=phrase?[phrase,...phrase.repeats].sort((a,b)=>a.start-b.start):[]
+  el('lanes').replaceChildren()
+  el('both').disabled=!clips.length
+  el('both').textContent=clips.length>1?'依次听 '+clips.length+' 处':'试听本句'
+  el('vote').style.display=clips.length?'flex':'none'
+  el('msg').textContent=!phrase?'没有足够长的候选乐句。':clips.length>1?
+    '同曲重复 · 最佳匹配分 '+Math.round(100*bestScore(phrase))+' / 100　'+
+    (clips.every(x=>x.metered)?'按节拍对齐':'含相对时间对齐'):'按句界选取，无可靠的同曲重复证据。'
+  const pitches=clips.flatMap(x=>x.notes.map(n=>n[2]))
+  const lo=Math.min(...pitches), hi=Math.max(...pitches)
+  for(const [i,x] of clips.entries()){
+    const card=document.createElement('section')
+    card.className='row'
+    const at=t=>600*(t-x.start)/span(x)
+    const bars=x.notes.map(([a,b,p])=>
+      '<rect x="'+at(a)+'" y="'+(76-66*(p-lo)/Math.max(1,hi-lo))+'" width="'+Math.max(1,at(b)-at(a)-1)+'" height="5" rx="2" fill="'+(i%2?'#b85a31':'#19755f')+'"/>').join('')
+    card.innerHTML='<div class="flex"><button>▶ 第 '+(i+1)+' 处　'+time(x.start)+' – '+time(x.end)+'</button><small>'+
+      span(x).toFixed(1)+' 秒 · '+x.notes.length+' 音</small></div>'+
+      '<svg viewBox="0 0 600 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12 H600 M0 45 H600 M0 78 H600" stroke="#dce5da" stroke-dasharray="4 4"/>'+
+      bars+'<rect class="cursor" y="0" width="2" height="90" fill="#102b24" opacity="0"/></svg>'
+    card.querySelector('button').onclick=()=>play([x])
+    el('lanes').append(card)
+  }
+  voteState()
+}
+function voteState(){
+  for(const btn of el('vote').querySelectorAll('button'))
+    btn.setAttribute('aria-pressed',String(choices.get(key())?.vote===btn.textContent))
+}
+function pick(s){
+  song=s
+  const [name,...artist]=song.title.split(' · ')
+  el('title').textContent=name
+  el('artist').textContent=artist.join(' · ') || song.file
+  el('duration').textContent=time(s.duration)
+  el('old').disabled=!s.prior
+  el('old').textContent=s.prior?'听旧版 · '+span(s.prior).toFixed(1)+' 秒':'旧版无示例'
+  el('candidates').replaceChildren()
+  for(const [i,x] of s.passages.entries()) el('candidates').add(
+    new Option('候选 '+(i+1)+'　'+time(x.start)+'　'+(x.repeats.length? (x.repeats.length+1)+' 处相似':'单句'),i))
+  list()
+  draw()
+}
+el('query').oninput=el('filter').onchange=list
+el('candidates').onchange=draw
+el('both').onclick=()=>play(clips)
+el('old').onclick=()=>play([song.prior])
+el('stop').onclick=stop
+document.addEventListener('visibilitychange',()=>{if(document.hidden) stop()})
+el('next').onclick=()=>{
+  if(visible.length) pick(visible[(visible.indexOf(song)+1)%visible.length])
+  el('songs').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
+}
+el('rate').onchange=()=>{audio.playbackRate=Number(el('rate').value)}
+el('vote').onclick=e=>{
+  const btn=e.target.closest('button')
+  if(!btn || !phrase) return
+  if(btn.textContent==='撤销') choices.delete(key())
+  else choices.set(key(),{file:song.file,regions:clips.map(x=>[x.start,x.end]),vote:btn.textContent})
+  voteState()
+  list()
+}
+el('save').onclick=()=>{
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(Array.from(choices.values()),null,2)],{type:'application/json'}))
+  a.download='branch-b-feedback.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+if(songs.length) pick(songs[0])
+else {el('title').textContent='没有可核听的曲目';el('lanes').parentElement.querySelectorAll('button').forEach(b=>b.disabled=true)}
+</script>
+</body>
+</html>

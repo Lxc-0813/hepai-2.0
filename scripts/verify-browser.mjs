@@ -58,6 +58,7 @@ try {
   const file=await save('#saveClips')
   await copyFile(file,exported)
   await page.goto(pathToFileURL(exported).href)
+  await page.locator('details:has(.comparison) > summary').click()
   await page.locator('.comparison .hear').first().click()
   await page.waitForSelector('.comparison .sounding')
   assert.equal(await page.locator('.comparison .aligned').count(),1)
