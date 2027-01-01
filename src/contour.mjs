@@ -4,7 +4,7 @@ export const settings = {
   version: 'contour-d1', maxGap: .24, sigma: [.07,.17], hop: .09,
   minSeconds: 2.4, minCoverage: .70, minRange: 2.3, minScore: .68,
   minTurn: 1.25, maxHeld: .64, minDurationRatio: .64, minRangeRatio: .57,
-  maxWarp: .075, maxFineError: .86, maxTrials: 10
+  maxWarp: .075, maxFineError: .86
 }
 const median=values=>values.sort((a,b)=>a-b)[values.length>>1]
 const mean=values=>values.reduce((a,b)=>a+b,0)/values.length

@@ -147,7 +147,7 @@ function discoverPatterns(rows) {
   const items=[],seen=new Set()
   for(const row of rows) {
     if(!row.track || row.track.reason || row.omitted)continue
-    const key=row.songId || row.key || row
+    const key=row.work || row.songId || row.key || row
     if(seen.has(key)) continue
     seen.add(key)
     for(const line of row.track.lines || []){
@@ -217,7 +217,6 @@ function discoverPatterns(rows) {
       extras.push({...x,clip:patternClip(x,group.cue,center)})
     }
     result.groups.push({...group,extras})
-    if(result.groups.length>=6)break
   }
   return result
 }
@@ -237,7 +236,7 @@ function samplePatternPairs(patterns,random=Math.random) {
 }
 
 function shuffleCheck(rows,trials=99,seed=2479) {
-  if(!Number.isInteger(trials)||trials<1||trials>1000) throw Error('试验次数需为 1 到 1000')
+  if(!Number.isInteger(trials)||trials<1||trials>1000) throw Error('随机对照次数需为 1 到 1000')
   const patterns=discoverPatterns(rows)
   const originalSeed=seed
   const random=()=>((seed=seed*16807%2147483647)/2147483647)

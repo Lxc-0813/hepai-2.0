@@ -62,7 +62,7 @@ function stage(message, amount) {
   field('progress').value = amount
 }
 
-async function processAudio({data:{channels, assets, pulses, band, summaryOnly}}) {
+async function processAudio({data:{channels, assets, pulses, band, summaryOnly, contour}}) {
   try {
     if (assets) {
       const predict = await createSeparator(assets)
@@ -71,7 +71,8 @@ async function processAudio({data:{channels, assets, pulses, band, summaryOnly}}
       const hits = backingPulses(backing)
       self.postMessage({vocals,accompaniment,pulses:hits,band:arrangement(backing,hits)},accompaniment ? [vocals,accompaniment] : [vocals])
     } else {
-      const result = analyzePitch(channels[0], progress => self.postMessage({progress}), pulses !== undefined)
+      const quality=contour?[]:null
+      const result = analyzePitch(channels[0], progress => self.postMessage({progress}), pulses !== undefined,quality)
       const events = transcribe(result, notes=>estimateRhythm(notes,result.duration,pulses))
       result.rhythm = estimateRhythm(events, result.duration, pulses)
       if (band) result.band = {...band,accents:beatAccents(pulses,result.rhythm)}
@@ -87,7 +88,10 @@ async function processAudio({data:{channels, assets, pulses, band, summaryOnly}}
             voices.set(clip.start,pcmWav(data,12000))
           }
         }
-        self.postMessage({track,voices},Array.from(voices.values()))
+        const {freq,step,offset,duration}=result
+        const raw=quality?{duration,step,offset,freq:Array.from(freq),
+          confidence:Array.from(freq,(f,i)=>f?Math.round(quality[i]*100)/100:0)}:null
+        self.postMessage({track,voices,raw},Array.from(voices.values()))
       } else self.postMessage({result,events},[result.freq.buffer,result.quiet.buffer])
     }
   } catch (error) {

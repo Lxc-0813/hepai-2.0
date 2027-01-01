@@ -1,13 +1,15 @@
 """Create a private, file:// playable report; aggregates require no GPU."""
 import argparse
 from collections import Counter
-import hashlib
 import json
 import os
 from pathlib import Path
 from urllib.parse import quote
 
 from rank import analyze, TAGS, VARIANTS
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'embeddings'))
+from library import local_recordings
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / 'private/structure-c'
@@ -44,27 +46,14 @@ def summarize(songs):
 
 
 def make_report(audio, manifest=None):
-    titles = {}
-    if manifest:
-        info = json.loads(manifest.read_text(encoding='utf-8-sig'))
-        for r in info['rows']:
-            titles[str(r['id'])] = (r.get('title'), r.get('artist'))
-    songs, seen = [], set()
-    for path in sorted(audio.iterdir(), key=lambda p:p.name):
-        if path.suffix.lower() not in {'.mp3','.wav','.flac','.ogg'}:
-            continue
-        with path.open('rb') as f:
-            key = hashlib.file_digest(f, 'sha256').hexdigest()
-        if key in seen:
-            continue
-        seen.add(key)
+    songs = []
+    for path, key, name, artist in local_recordings(audio, manifest):
         song = analyze(CACHE,key)
         parts = song['sections']
         if (not parts or parts[0]['start'] != 0 or parts[-1]['end'] != song['duration'] or
                 any(p['start'] >= p['end'] or (i and parts[i-1]['end'] != p['start'])
                     for i,p in enumerate(parts))):
             raise ValueError('Invalid time coverage')
-        name, artist = titles.get(path.stem, (None,None))
         song.update(title=name or path.stem, artist=artist or '', src=audio_link(path))
         songs.append(song)
     if not songs:

@@ -124,7 +124,7 @@ function showListOutcome(list) {
   const m=playlistMetrics(list.manifest,list.rows)
   const fraction=n=>n+'/'+m.total+'（'+(100*n/m.total).toFixed(1)+'%）'
   field('listMetrics').textContent='歌名与 ID 齐全 '+fraction(m.identified)+'　音频可用 '+fraction(m.readable)+
-    '　分析覆盖 '+fraction(m.usable)+'。'+(list.manifest.expected?'':'总数未知，按导入项数计算。')+'重复项按位置显示，统计偏好时只计一次。'
+    '　旋律分析覆盖 '+fraction(m.usable)+'。'+(list.manifest.expected?'':'总数未知，按导入项数计算。')+'同名版本合并，所有算法共用 '+list.rows.filter(r=>r.track&&!r.omitted).length+' 首作品。'
   field('listOutcome').hidden=false
 }
 field('saveOutcome').onclick=()=>{

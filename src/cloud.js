@@ -41,7 +41,7 @@ function showCloudOutcome(list) {
   summary.textContent=(list.manifest.name || '网易云歌单')+' · '+list.rows.length+' 项'+
     (total && total!==list.rows.length?'（平台标注 '+total+' 项，清单可能不完整）':'')+
     '。新下载 '+count(r=>r.saved==='download')+' 项，读取缓存 '+count(r=>r.saved==='cache')+
-    ' 项，待补充或重试 '+missing+' 项。'+
+    ' 项，合并 '+count(r=>r.folded)+' 项，待补充或重试 '+missing+' 项。'+
     (list.rows.some(r=>r.saved)?'音频保存在 private/netease/audio。':'')+
     (!list.rows.some(r=>r.track)?'暂无可分析的完整音频。请补选本地文件，确认配对后会自动生成报告。':
       missing?'展开「曲目处理记录」可查看原因。':'')
@@ -135,6 +135,12 @@ function setupStorage() {
 
 if (location.hostname==='127.0.0.1' && document.querySelector('meta[name="hepai-local"]')) {
   setupStorage()
+  window.addEventListener('pagehide',event=>{
+    if(!event.persisted && playlist?.cloud)fetch('/api/release',{method:'POST',keepalive:true,
+      headers:{'Content-Type':'application/json'},credentials:'omit',
+      body:JSON.stringify({job:playlist.cloud.job})}).catch(()=>{})
+  })
+  start.before(field('cloud'))
   field('cloudMode').textContent='本机服务已连接'
   field('cloudHelp').hidden=true
   field('cloudControls').hidden=false

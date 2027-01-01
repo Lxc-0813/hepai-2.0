@@ -1,4 +1,4 @@
-"""Extract multi-granularity MERT embeddings for the local F experiment.
+"""Extract multi-granularity MERT embeddings for local song matching.
 
 The extractor deliberately keeps source audio, stems and reports local.  A full
 song is represented by a duration-weighted pool of short windows.  Sections and
@@ -18,7 +18,7 @@ import soxr
 import torch
 from transformers import AutoFeatureExtractor, AutoModel
 
-from library import output_path, recordings, source_args
+from library import output_path, recordings, signature, source_args
 
 SAMPLE_RATE = 24_000
 LAYER = 6
@@ -132,7 +132,7 @@ def main():
     ap.add_argument('--device', default='cuda')
     ap.add_argument('--batch-size', type=int, default=6)
     ap.add_argument('--granularity', choices=('full', 'all'), default='all',
-                    help='Full-song vectors for F2, or full plus sections and phrases')
+                    help='Full-song vectors only, or full plus sections and phrases')
     args = ap.parse_args()
     out = output_path(args)
     out.mkdir(parents=True, exist_ok=True)
@@ -148,7 +148,8 @@ def main():
     started = time.monotonic()
     for no, song in enumerate(songs, 1):
         key = song['key']
-        cached = cache / f'{key}.npz'
+        cache_id = key if args.granularity == 'full' else f'{key}-{signature(song)}'
+        cached = cache / f'{cache_id}.npz'
         prior_full = full_cache / f'{key}.npz'
         wave = read_audio(song['file'])
         vocal_path = stem_dir / f'{key}.npy'

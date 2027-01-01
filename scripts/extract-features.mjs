@@ -2,7 +2,8 @@
 // Only cache local measurements, never audio. The content key deduplicates copies.
 import {createRequire} from 'node:module'
 import {createHash} from 'node:crypto'
-import {readdir,readFile,mkdir,writeFile,rename} from 'node:fs/promises'
+import {readFile,mkdir,writeFile,rename} from 'node:fs/promises'
+import {localRecordings,distinctRecordings} from './local-recordings.mjs'
 import {join,resolve} from 'node:path'
 
 const {chromium}=createRequire(import.meta.url)('playwright')
@@ -11,7 +12,7 @@ const jobs=Number(process.argv[3] || 1)
 if (!Number.isInteger(jobs)||jobs<1||jobs>8) throw Error('并行数应为 1 到 8')
 const dest=resolve('private/phrase-features')
 await mkdir(dest,{recursive:true})
-const files=(await readdir(source)).filter(f=>/\.(mp3|wav|flac|aac|m4a|ogg)$/i.test(f)).sort()
+const files=distinctRecordings(await localRecordings(source,process.argv[5])).map(r=>r.file)
 if (!files.length) throw Error('没有可用的本机音频')
 const browser=await chromium.launch({channel:process.argv[4]||'chrome',headless:true})
 const started=Date.now(), seen=new Set()

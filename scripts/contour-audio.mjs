@@ -1,10 +1,11 @@
 // Serial local vocal extraction, adapted from branch B. No downloads.
 import fs from 'node:fs'
+import {localRecordings} from './local-recordings.mjs'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {join,resolve,parse} from 'node:path'
+import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {separate,pcmWav} from '../src/separate.js'
+import {separate} from '../src/separate.js'
 import {analyzePitch} from '../src/pitch.js'
 const script=fileURLToPath(import.meta.url)
 const root=fileURLToPath(new URL('../',import.meta.url))
@@ -84,18 +85,16 @@ function prepare(file,cache,hash) {
   }
 }
 
-export async function loadTracks(folder,limit,cacheOnly) {
+export async function loadTracks(folder,limit,cacheOnly,manifest) {
   const dir=join(folder,'audio'), cache=join(root,'private','contour-f0-v1')
   fs.mkdirSync(cache,{recursive:true})
-  const names=join(folder,'titles.json')
-  const titles=fs.existsSync(names)? JSON.parse(fs.readFileSync(names,'utf8')):{}
-  const files=fs.readdirSync(dir,{withFileTypes:true}).filter(x=>x.isFile() && /\.mp3$/i.test(x.name))
-    .map(x=>x.name).sort().slice(0,limit)
-  if (!files.length) throw Error('audio 目录中没有 MP3')
-  const rows=[], skipped=[], seen=new Set()
-  for (const [i,file] of files.entries()) {
+  const files=(await localRecordings(dir,manifest)).slice(0,limit)
+  if (!files.length) throw Error('audio 目录中没有可用录音')
+  const rows=[], skipped=[], seen=new Set(),works=new Set()
+  for (const [i,{file,title,work}] of files.entries()) {
+    if(works.has(work)){skipped.push({file,reason:'同名版本已合并'});continue}
     const input=join(dir,file), hash=await digest(input)
-    const key=parse(file).name, cached=join(cache,hash+'.json')
+    const cached=join(cache,hash+'.json')
     if (seen.has(hash)) {skipped.push({file,reason:'文件内容重复'});continue}
     seen.add(hash)
     try {
@@ -107,7 +106,8 @@ export async function loadTracks(folder,limit,cacheOnly) {
       const raw=JSON.parse(fs.readFileSync(cached,'utf8'))
       if (raw.hash!==hash || !raw.freq?.length || raw.freq.length!==raw.confidence?.length)
         throw Error('基频缓存不匹配')
-      rows.push({file,title:Object.hasOwn(titles,key)? String(titles[key]):key,raw})
+      works.add(work)
+      rows.push({file,title,work,raw})
     } catch (e) {
       console.warn(i+1,'提取失败',e.message)
       skipped.push({file,reason:'提取失败或缓存错误'})
@@ -120,21 +120,4 @@ if (process.argv[1] && resolve(process.argv[1])===script) {
   const [task,a,b]=process.argv.slice(2)
   if (task==='--split') await split(a,b)
   else if (task==='--features') features(a,b)
-}
-
-// Original mix only. Decode the exact same number of samples for both
-// alternatives. Apply constant RMS gain with a peak ceiling, no time stretch.
-export function excerpt(file,clip) {
-  const rate=24000, samples=Math.round(rate*(clip.playEnd-clip.playStart))
-  const data=ffmpeg('-ss',String(clip.playStart),'-i',file,'-t',String(samples/rate),
-    '-ac','1','-ar',String(rate),'-f','f32le','pipe:1')
-  if (Math.abs(data.length/4-samples)>4) throw Error('回放片段长度与原曲不符')
-  const pcm=new Float32Array(samples)
-  pcm.set(new Float32Array(data.buffer,data.byteOffset,Math.min(samples,data.length/4)))
-  let sum=0,peak=0
-  for (const x of pcm) {sum+=x*x;peak=Math.max(peak,Math.abs(x))}
-  if (!peak) throw Error('回放片段无声')
-  const gain=Math.min(.08/Math.sqrt(sum/samples),.96/peak)
-  for (let i=0;i<samples;i++) pcm[i]*=gain
-  return Buffer.from(pcmWav(pcm,rate)).toString('base64')
 }

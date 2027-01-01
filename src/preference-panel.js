@@ -120,6 +120,8 @@ function showPreferences(list,profile) {
     const next=listeningProfile(list.rows,phraseContext,discoverPatterns)
     renderProfile(field('profileSheet'),next,list.mix)
     showPreferences(list,next)
+    if(list.manifest)showListOutcome(list)
+    beginAnalysis(list,next)
   })
 
   let audit=[],records=[]
@@ -182,6 +184,7 @@ function showPreferences(list,profile) {
   function pin(clip) {
     current().choice=clip
     renderProfile(field('profileSheet'),profile,list.mix)
+    if(list.cloud)mountAnalysis(list,profile)
     preview()
     put('choiceState',clip?'逐首示例已更新，保存报告时将使用这句。':'已恢复自动选择。')
   }

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fitContour,matchContours,settings} from '../src/contour.mjs'
 import {commonContours} from '../src/contour-groups.mjs'
-import {experiment,controlFor} from '../src/contour-trials.mjs'
+import {analyzeContours} from '../src/contour-catalog.mjs'
 import {separate} from '../src/separate.js'
 import {analyzePitch} from '../src/pitch.js'
 
@@ -90,27 +90,18 @@ test('D · 长休止不可跨越，静音、长音、反向、偏峰和跨度不
   assert.ok(matchContours(split,split).clips.every(c=>c.end-c.start<=3.01))
 })
 
-test('D · 等时长随机对照只用同曲其他位置，固定种子复现且按作品去重',()=>{
+test('D · 全量曲线可复现且同一作品的两版不会互相匹配',()=>{
   const rows=['甲','乙','甲（另版）','丙'].map((title,i)=>({
     title,raw:source([...arch,null,...arch,null,...arch],{shift:i,frames:20+i})
   }))
   const input={rows,total:rows.length,skipped:[]}
-  const result=experiment(input,123)
-  assert.deepEqual(result,experiment(input,123))
+  const result=analyzeContours(input)
+  assert.deepEqual(result,analyzeContours(input))
   assert.equal(result.counts.sameWork,1)
-  assert.ok(result.trials.length>=1)
-  const seen=[]
-  for (const {clips,control,answer} of result.trials) {
-    assert.ok([0,1].includes(answer))
-    assert.equal(control.track,clips[1].track)
-    near(control.end-control.start,clips[1].end-clips[1].start)
-    near(control.playEnd-control.playStart,clips[1].playEnd-clips[1].playStart)
-    for (const c of [...clips,control]) {
-      assert.ok(seen.every(x=>x.track!==c.track || c.playStart>=x.playEnd || c.playEnd<=x.playStart))
-      seen.push(c)
-    }
-  }
-  assert.equal(controlFor(query,find(source()).clips[1],[],()=>0),undefined)
+  assert.equal(result.counts.searched,5)
+  assert.deepEqual(result.excluded.filter(x=>x.reason==='sameWork'),[{tracks:[0,2],reason:'sameWork'}])
+  assert.ok(result.matches.every(m=>m.clips.every(c=>c.playStart<=c.start && c.end<=c.playEnd)))
+  assert.ok(!('trials' in result))
 })
 
 test('D · 基频质量输出与旧调用给出的频率一致',()=>{
@@ -163,19 +154,18 @@ test('D · 固定种子 20 条带扰动轨迹的移调变速变体与反向、�
   }
 })
 
-test('D · 全量配对不受盲听题数限制，包含每对录音的命中或排除原因，保持原盲听顺序',()=>{
+test('D · 全量配对包含每对录音的命中或排除原因',()=>{
   const rows=['甲','乙','丙','丁','戊','己','甲（现场版）','庚','辛'].map((title,i)=>({
     title,raw:source(i===7?[null,null,null,null,null]:i===8?[0,0,0,0,0]:[...arch,null,...arch],{shift:i})
   }))
   const input={rows,total:rows.length,skipped:[]}
-  const {matches,excluded,groups,groupSettings,...blind}=experiment(input,321,{full:true})
-  assert.deepEqual(blind,experiment(input,321))
-  assert.ok(matches.length>settings.maxTrials)
-  assert.equal(matches.length,blind.counts.searched-blind.counts.noMatch)
+  const {matches,excluded,counts}=analyzeContours(input)
+  assert.ok(matches.length>10)
+  assert.equal(matches.length,counts.searched-counts.noMatch)
   assert.ok(matches.every((m,i)=>!i || m.rank<=matches[i-1].rank))
   for (const reason of ['sameWork','insufficient','noMatch']) {
-    assert.ok(blind.counts[reason]>0)
-    assert.equal(excluded.filter(x=>x.reason===reason).length,blind.counts[reason])
+    assert.ok(counts[reason]>0)
+    assert.equal(excluded.filter(x=>x.reason===reason).length,counts[reason])
   }
   const pairs=[...matches.map(h=>h.clips.map(c=>c.track)),...excluded.map(x=>x.tracks)]
   assert.equal(pairs.length,rows.length*(rows.length-1)/2)
@@ -187,7 +177,7 @@ test('D · 四曲共享一段起伏，六对均有匹配，子组不再重复展
   const rows=['甲','乙','丙','丁'].map((title,i)=>({
     title,raw:source(arch,{shift:3*i,lead:20+i*10})
   }))
-  const {groups}=experiment({rows,total:4,skipped:[]},123,{full:true})
+  const {groups}=analyzeContours({rows,total:4,skipped:[]})
   assert.equal(groups.length,1)
   const [g]=groups
   assert.deepEqual(g.members.map(m=>m.track),[0,1,2,3])

@@ -1,4 +1,4 @@
-"""Local 4-stem, 100 Hz analysis input for the C experiment. Never write stems."""
+"""Local 4-stem, 100 Hz analysis input for structure detection. Never write stems."""
 import argparse
 import hashlib
 import math
@@ -10,6 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'local/c-deps'))
+sys.path.insert(0, str(ROOT/'scripts/embeddings'))
+from library import local_recordings
 
 import numpy as np
 import soundfile as sf
@@ -28,15 +30,9 @@ def digest(path):
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
-def inventory(folder):
-    seen = set()
-    for path in sorted(folder.iterdir(), key=lambda p: p.name):
-        if path.suffix.lower() not in {'.mp3', '.wav', '.flac', '.ogg'}:
-            continue
-        key = digest(path)
-        if key not in seen:
-            yield path, key
-            seen.add(key)
+def inventory(folder, manifest=None):
+    for path, key, _, _ in local_recordings(folder, manifest):
+        yield path, key
 
 
 def load_separator(device):
@@ -83,7 +79,7 @@ def spectra(waves):
 
 
 @torch.inference_mode()
-def measure(model, path, device):
+def measure(model, path, device, *, keep_vocal=False):
     from demucs.apply import apply_model
     audio, rate = sf.read(path, always_2d=True, dtype='float32')
     if rate != 44100:
@@ -112,6 +108,9 @@ def measure(model, path, device):
     power = (10**bands[:, :n*50]-1).square().reshape(2, n, 50, 81).mean(2)
     result = dict(duration=len(audio)/44100, spec=spec.cpu().numpy().astype('float16'),
                   level=level.cpu().numpy(), power=power.cpu().numpy())
+    if keep_vocal:
+        import soxr
+        result['vocal'] = soxr.resample(mono[3].cpu().numpy(), 44100, 24000)
     if not (ROOT / 'private/phrase-features' / (digest(path)+'.json')).exists():
         # The existing A cache is preferable for comparisons on the same songs.
         # On new recordings use the project's extractor on the Demucs vocals.
@@ -126,6 +125,7 @@ def measure(model, path, device):
 def run():
     p = argparse.ArgumentParser()
     p.add_argument('--audio', type=Path, default=AUDIO)
+    p.add_argument('--manifest', type=Path)
     p.add_argument('--device', default='cuda' if torch.cuda.is_available() else 'cpu')
     p.add_argument('--limit', type=int)
     args = p.parse_args()
@@ -134,7 +134,7 @@ def run():
     CACHE.mkdir(exist_ok=True, parents=True)
     model = None
     errors = 0
-    files = list(inventory(args.audio))[:args.limit]
+    files = list(inventory(args.audio, args.manifest))[:args.limit]
     for i, (path, key) in enumerate(files, 1):
         out = CACHE / (key + '.features-v1.npz')
         if out.exists():

@@ -62,8 +62,8 @@ main{width:100%;padding:14px}.pair{grid-template-columns:26px minmax(0,1fr) auto
 </style>
 <main>
 <header>
-<div class="brand"><svg width="36" height="24" viewBox="0 0 36 24" aria-hidden="true"><path d="M1 16 Q6 16 10 7 T19 11 T26 15 T35 6" fill="none" stroke="#13775c" stroke-width="3"/><path d="M1 21 Q8 21 12 13 T21 16 T28 19 T35 12" fill="none" stroke="#d9894c" stroke-width="2"/></svg>合拍　/　实验 D</div>
-<div class="tools"><a id="other" href="groups.html">多曲共同起伏 ↗</a><a id="blind" href="branch-d.html">进入对照盲听 ↗</a></div>
+<div class="brand"><svg width="36" height="24" viewBox="0 0 36 24" aria-hidden="true"><path d="M1 16 Q6 16 10 7 T19 11 T26 15 T35 6" fill="none" stroke="#13775c" stroke-width="3"/><path d="M1 21 Q8 21 12 13 T21 16 T28 19 T35 12" fill="none" stroke="#d9894c" stroke-width="2"/></svg>合拍　/　连续旋律曲线匹配</div>
+<div class="tools"><a id="other" href="groups.html">多曲共同起伏 ↗</a></div>
 </header>
 <h1>跨曲旋律匹配报告</h1>
 <div class="stats" id="metrics"></div>
@@ -175,9 +175,8 @@ for (const [label,value] of multi?[
   add(tile,'b',value)
   add(tile,'small',label)
 }
-$('blind').hidden=!data.trialCount
-$('blind').textContent='对照盲听 · '+data.trialCount+' 题 ↗'
-$('scope').textContent='按 '+data.settings.version+' 处理 '+data.total+' 首录音，可读 '+songs.length+' 首。同名作品跳过 '+counts.sameWork+' 对，轨迹不足 '+counts.insufficient+' 对。实际比较 '+counts.searched+' 对，其中 '+counts.noMatch+' 对未达到门槛。'
+const folded=data.skipped.filter(x=>x.reason==='同名版本已合并').length
+$('scope').textContent='输入 '+data.total+' 份录音，合并 '+folded+' 个同名版本，参与分析 '+songs.length+' 首作品。轨迹不足 '+counts.insufficient+' 对。实际比较 '+counts.searched+' 对，其中 '+counts.noMatch+' 对未达到门槛。'
 for(const id of songs.map((_,i)=>i).sort((i,j)=>name(i).localeCompare(name(j),'zh-CN')))
   $('song').add(new Option(songs[id].title+' ('+degree[id]+')',id))
 const size=30

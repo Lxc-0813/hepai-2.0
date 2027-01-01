@@ -97,9 +97,46 @@ function fileCandidates(rows,files) {
 
 function playlistMetrics(manifest,rows) {
   const identified = manifest.rows.filter(r=>r.title && r.id).length
-  const readable = rows.filter(r=>r.track || r.duplicate).length
-  const usable = rows.filter(r=>r.track && !r.track.reason || r.duplicate?.track && !r.duplicate.track.reason).length
+  const readable = rows.filter(r=>r.track || r.duplicate && (!r.folded || r.source==='cache' || r.file || r.songId===r.duplicate.songId)).length
+  const usable = rows.filter(r=>r.track && !r.track.reason && !r.omitted ||
+    r.duplicate?.track && !r.duplicate.track.reason && !r.duplicate.omitted &&
+    (!r.folded || r.songId && r.songId===r.duplicate.songId)).length
   return {total:Math.max(manifest.expected||0,manifest.rows.length),identified,readable,usable}
 }
 
-if (typeof module!=='undefined') module.exports = {parsePlaylist,fileCandidates,playlistMetrics}
+// A recording is not an independent vote if another version of the work is used.
+function workKey(title) {
+  const text=String(title||'').normalize('NFKC').toLowerCase().trim()
+  return text.replace(/\([^)]*\)|\[[^\]]*\]|【[^】]*】/g,'')
+    .replace(/\s*[-–—·]\s*(?:live|cover|remix|remaster(?:ed)?|翻唱|伴奏|现场|原唱|重制|纯音乐|[0-9]{4}\s*ver).*$/i,'')
+    .replace(/\s+/g,'') || text.replace(/\s+/g,'')
+}
+// With no manifest the supported convention is "[number - ]artist - title".
+// Strip version markers first, so "title - Live" still has its title.
+function fileTitle(stem) {
+  const name=stem.replace(/^\d+ - (?=.+ - .+)/,'')
+  const split=name.indexOf(' - ')
+  if(split<0 || workKey(name)===workKey(name.slice(0,split)))return name
+  return name.slice(split+3)
+}
+function groupWorks(rows,manifest) {
+  const works=new Map()
+  for(const row of rows) {
+    const title=manifest?manifest.rows[row.index].title:fileTitle(row.name.replace(/\.[^.]+$/,''))
+    const key=workKey(title)
+    row.work=key?'title:'+key:row.songId?'id:'+row.songId:'row:'+row.index
+    if(!works.has(row.work))works.set(row.work,[])
+    works.get(row.work).push(row)
+  }
+  return works
+}
+function uniqueWorks(rows) {
+  const seen=new Set()
+  return rows.filter(x=>{
+    if(!x.work)return true
+    if(seen.has(x.work))return false
+    seen.add(x.work)
+    return true
+  })
+}
+if (typeof module!=='undefined') module.exports = {parsePlaylist,fileCandidates,playlistMetrics,workKey,fileTitle,groupWorks,uniqueWorks}

@@ -1,4 +1,4 @@
-"""Run experiment C in independent processes so the GPU is released between stages."""
+"""Run structure analysis in separate processes to release the GPU between stages."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -26,13 +26,15 @@ def run():
         step('benchmark')
         args.audio = ROOT/'local/c-bench'
     source = ['--audio',args.audio.resolve()]
+    if args.manifest and not args.benchmark:
+        source += ['--manifest',args.manifest.resolve()]
     device = ['--device',args.device] if args.device else []
     for name in ('features','infer'):
         step(name,*source,*device)
     if args.benchmark:
         step('evaluate',args.audio)
     else:
-        step('report',*source,*(['--manifest',args.manifest.resolve()] if args.manifest else []))
+        step('report',*source)
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 'use strict'
 let playlist
-function batchStep(channels,mix,pulses,signal,update,band) {
+function batchStep(channels,mix,pulses,signal,update,band,contour=false) {
   return new Promise((resolve,reject)=>{
     signal.throwIfAborted()
     const job = audioWorker()
@@ -19,7 +19,7 @@ function batchStep(channels,mix,pulses,signal,update,band) {
       resolve(data)
     }
     try {
-      job.postMessage({channels,assets:mix ? window.models : null,pulses,band,summaryOnly:true},
+      job.postMessage({channels,assets:mix ? window.models : null,pulses,band,contour,summaryOnly:true},
         channels.map(c=>c.buffer))
     } catch {fail()}
   })
@@ -55,17 +55,33 @@ async function analyzeFile(row,list,update) {
     return
   }
   row.key = key
+  const tooShort=actual=>{
+    if (!list.cloud || row.source==='local') return false
+    const seconds=Number(list.manifest.rows[row.index].duration)/1000
+    if (!(seconds>0 && actual+Math.max(3,seconds*.03)<seconds)) return false
+    row.skipped='短于歌单标注时长，疑似片段，请补选完整录音'
+    return true
+  }
+  row.measured=false
+  if(list.cloud) {
+    if(row.source==='local') {
+      update('正在交给本机服务处理',.02)
+      await submitSupplement(list,row)
+    }
+    if(mix) {
+      const {features}=await analysisRequest(list,'cache',{index:row.index})
+      if(features) {
+        if(tooShort(features.duration))return
+        row.track=profileTrack(features)
+        row.measured=true
+        return
+      }
+    }
+  }
   let channels
   try { channels = await decodeChannels(bytes,mix) }
   catch (e) {throw Error(e instanceof RangeError ? e.message : '音频无法解码')}
-  if (list.cloud && row.source!=='local') {
-    const seconds=Number(list.manifest.rows[row.index].duration)/1000
-    const actual=channels[0].length/(mix?44100:12000)
-    if (seconds>0 && actual+Math.max(3,seconds*.03)<seconds) {
-      row.skipped='短于歌单标注时长，疑似片段，请补选完整录音'
-      return
-    }
-  }
+  if(tooShort(channels[0].length/(mix?44100:12000)))return
   signal.throwIfAborted()
   let pulses,band
   if (mix) {
@@ -78,7 +94,12 @@ async function analyzeFile(row,list,update) {
   }
   const base = mix ? .8 : .05
   update('正在提取旋律',base)
-  const result = await batchStep(channels,false,pulses,signal,v=>update('正在提取旋律',base+v*(1-base)),band)
+  const result = await batchStep(channels,false,pulses,signal,v=>update('正在提取旋律',base+v*(1-base)),band,Boolean(list.cloud))
+  if(list.cloud){
+    const lines=result.track.lines.map(l=>[l.notes[0].start,l.notes.at(-1).end])
+    await analysisRequest(list,'measure',{index:row.index,raw:result.raw,lines})
+    row.measured=true
+  }
   row.track = result.track
   row.voices = result.voices
 }
@@ -86,7 +107,14 @@ async function analyzeFile(row,list,update) {
 async function processPlaylist(list) {
   clearPreferences()
   const {signal} = list.controller
-  const pending = list.rows.filter(r=>!r.track && !r.skipped)
+  resetAnalysis(list)
+  // Prefer cached or explicitly paired recordings. A failed version cannot
+  // prevent the next available version from representing the work.
+  const pending = []
+  for(const group of list.works.values()){
+    const rank=r=>r.index===list.preferred.get(r.work)?0:r.file||r.source==='cache'?1:2
+    pending.push(...group.filter(r=>!r.track && !r.skipped).sort((a,b)=>rank(a)-rank(b)))
+  }
   const progress = field('batchProgress')
   progress.value=0
   field('batchStatus').hidden = progress.hidden = false
@@ -96,7 +124,12 @@ async function processPlaylist(list) {
   for (const [i,row] of pending.entries()) {
     row.error = ''
     try {
-      await analyzeFile(row,list,(stage,fraction)=>{
+      const prior=list.works.get(row.work).find(other=>other.track)
+      if(prior){
+        row.duplicate=prior
+        row.folded=true
+        row.skipped='同名版本已合并，保留第 '+(prior.index+1)+' 首'
+      } else await analyzeFile(row,list,(stage,fraction)=>{
         if (signal.aborted) return
         field('batchStatus').textContent = (i+1)+' / '+pending.length+'　'+stage+' · '+row.name
         progress.value = (i+fraction)/pending.length
@@ -119,14 +152,16 @@ async function processPlaylist(list) {
   field('batchStatus').hidden = progress.hidden = true
   field('leaveBatch').textContent = '重新选择'
   field('retryBatch').hidden = !list.rows.some(r=>r.error)
-  field('saveActions').hidden = !result.valid.length
+  field('saveActions').hidden = !result.valid.length && !(list.cloud && list.rows.some(r=>r.track))
   field('profileSheet').hidden = Boolean(list.cloud && !list.rows.some(r=>r.track))
   if (field('profileSheet').hidden) {
     field('profileSheet').replaceChildren()
+    analysisEmpty(list)
     return
   }
   renderProfile(field('profileSheet'),result,list.mix)
   if (result.valid.length) showPreferences(list,result)
+  beginAnalysis(list,result)
 }
 
 function loadPlaylist(files) {
@@ -138,7 +173,7 @@ function startPlaylist(rows,manifest,cloud=null) {
   clearTrack()
   const mix = document.querySelector('[name=mode]:checked').value==='mix'
   if (mix && !window.models) return fail('请使用带人声分离模型的离线版。')
-  playlist = {rows,mix,manifest,cloud,controller:new AbortController()}
+  playlist = {rows,mix,manifest,cloud,controller:new AbortController(),works:groupWorks(rows,manifest),preferred:new Map()}
   document.body.classList.add('busy')
   start.hidden = true
   field('batch').hidden = false
@@ -152,6 +187,7 @@ function startPlaylist(rows,manifest,cloud=null) {
 }
 field('leaveBatch').onclick = ()=>{
   playlist.controller.abort()
+  resetAnalysis(playlist)
   if (playlist.cloud) releaseCloud(playlist.cloud.job)
   clearPreferences()
   stopPreview()
@@ -171,7 +207,8 @@ field('many').onchange = ()=>{
 for (const id of ['saveReport','saveClips']) {
   field(id).onclick = async ()=>{
     const current = playlist
-    const actions = [field('saveClips'),field('saveReport'),field('retryBatch'),field('supplement')]
+    const actions = [field('saveClips'),field('saveReport'),field('retryBatch'),field('supplement'),field('recalculate'),
+      ...field('versions').querySelectorAll('select')]
     for (const action of actions) action.disabled = true
     field('batchStatus').hidden = false
     try {

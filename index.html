@@ -305,6 +305,72 @@ button.hear[aria-pressed=true]::before{content:"■"}
   #profileSheet td:nth-child(6)::before{content:"估速覆盖"}
 }
 @media print{.piece,.cover,tr{break-inside:avoid}.tableWrap{overflow:visible}#batchActions,#queueBox,footer{display:none}}
+/* Playlist analysis and portable reports */
+.analysisSteps,.analysisNav,#analysisBar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.analysisSteps span,.analysisNav a,#analysisBar>div{padding:12px 14px;border-radius:14px;border:1px solid #d3dfd1;background:#fff;min-width:0;font-size:14px}
+.analysisSteps span{background:#f4f7f0;border:0;padding:8px 12px}
+.analysisSteps b{color:#a8461c;margin-right:4px}
+.analysisIntro{font-size:14px;margin:10px 0}
+.analysisNav{margin:14px 0 0;scroll-margin-top:10px}
+#listOutcome{padding:12px 18px;font-size:14px;margin:12px 0}
+#listOutcome p{margin:4px 0 8px}
+#versions label,#versions select{min-width:0}
+#profileSheet .analysisNav a{scroll-margin-top:16px}
+#profileSheet:has(.analysisNav) .cover{padding-block:22px}
+#profileSheet:has(.analysisNav) .cover h1{font-size:clamp(22px,3.6vw,33px);margin-block:6px}
+#profileSheet:has(.analysisNav) .cover .stats{margin-top:10px}
+#profileSheet:has(.analysisNav) .cover p{margin:2px 0}
+.algorithm .pointCloud circle{touch-action:manipulation}
+.analysisNav a{display:block;color:#123e32;text-decoration:none;transition:background .15s}
+.analysisNav small,#analysisBar small{margin-top:6px;display:block;font-size:12px;line-height:1.55}
+.analysisNav .running{background:#fff9eb;border-color:#e8d5a8}
+.analysisNav a:hover,.analysisNav a:focus-visible{background:#e5f1e4;border-color:#14664b}
+#profileSheet .partWarning,.analysisNav .partWarning{color:#9a3b19}
+#versions{margin:12px 0;font-size:14px}
+#versions label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding-top:10px}
+#versions select,.algorithm select{max-width:100%;min-width:0;white-space:nowrap;text-overflow:ellipsis}
+#versions summary,.algorithm summary{cursor:pointer;font-weight:600}
+.algorithm,.patterns,.algoTabs{scroll-margin-top:12px}
+.algorithm button,.algorithm select,#versions select{font:inherit;font-size:14px;padding:7px 13px}
+.algorithm h2{margin:0 0 12px}
+.algorithm h3{margin-top:15px!important}
+.algoTabs,.matchLine,.algoPager{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.algoTabs button[aria-pressed=true],.algorithm .friendEntry{background:#154f3b;color:#fff}
+.algoPager{justify-content:center}
+.algoPager input{width:64px;border:1px solid #aac3b3;padding:7px;border-radius:8px;color:inherit;font:inherit}
+.structureStrip{display:flex;border-radius:10px;overflow:hidden;margin:20px 0 10px;gap:2px}
+.structureStrip button{overflow:hidden;min-width:0;white-space:nowrap;background:#e3eee2;border-radius:0;border:0;padding:12px 0;font-size:12px}
+.structureStrip .firstPick{background:#f0ad72;color:#532c0a}
+.structureStrip .otherPick{background:#98d2b4}
+.structureStrip button:hover{background:#174b37;color:white}
+.algorithm .excerpt{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:8px 0;min-width:0;padding-left:6px}
+.algorithm .excerpt small{flex:1 1 260px;font-size:13px}
+.algorithm .excerpt .hear{flex-wrap:wrap;white-space:normal;min-width:0;overflow-wrap:anywhere}
+.algorithm time{font-variant-numeric:tabular-nums}
+.algorithm .moreParts{padding:13px 0;border-top:1px solid #dbe6db;margin:14px 0}
+.algorithm .matchSet{display:flow-root;border-top:1px solid #dbe6db;padding:10px 0}
+.matchSet .matchLine{margin:4px 0 10px;font-size:14px}
+.matchLine strong{margin-right:auto}
+.matchSet svg{width:32%;max-width:260px;float:right;margin:14px 0 6px 16px;background:#f5f8f2;border-radius:12px}
+.pointCloud{width:100%;background:#f6f9f4;border-radius:16px;border:1px solid #d2e4d6;display:block}
+.pointCloud circle{cursor:pointer}
+.pointCloud circle:hover,.pointCloud circle:focus-visible{stroke:#a34b1d;stroke-width:3}
+#profileSheet .matchLine button[data-sequence]{background:#155940;color:white;padding:7px 14px}
+#profileSheet .matchLine button[data-sequence][aria-pressed=true]{background:#ffdf94;color:#173d37}
+#profileSheet .pointDetail .excerpt{justify-content:center}
+#profileSheet .matchSet:has([aria-pressed=true]){background:#f6faf4}
+.pointDetail{font-size:14px;text-align:center;margin:10px 0 16px;color:#ad4520}
+@media(max-width:780px){
+ .analysisSteps,.analysisNav,#analysisBar{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .analysisSteps span,.analysisNav a,#analysisBar>div{font-size:13px;padding:9px}
+ .matchSet svg{float:none;display:block;width:100%;margin:0 auto 12px}
+ .algorithm button,.algorithm select{padding:6px 10px;font-size:13px}
+ .algorithm .structureStrip button{font-size:10px;padding:10px 0}
+ .algorithm .algoPager{gap:5px}
+ .algorithm .algoPager small{font-size:12px}
+ .algorithm .algoPager input{width:45px;font-size:13px;padding:4px}
+ .algorithm .matchLine{font-size:13px}
+}
 </style>
 </head>
 <body>
@@ -337,12 +403,14 @@ button.hear[aria-pressed=true]::before{content:"■"}
 <div class="row"><h2 id="cloudTitle">网易云歌单</h2><small id="cloudMode">离线版</small></div>
 <p class="note" id="cloudHelp">要粘贴歌单链接并自动分析，请双击项目目录里的「启动合拍.cmd」。已有清单可用上方的 CSV / JSON 入口。</p>
 <div id="cloudControls" hidden>
+<p class="analysisIntro">按歌名合并不同版本，分析全部可用作品。选择结果可回听对应片段。</p>
+<div class="analysisSteps"><span><b>A</b> 完整乐句</span><span><b>C</b> 高潮筛选</span><span><b>D</b> 旋律曲线</span><span><b>F</b> 相似歌曲点云</span></div>
 <form id="cloudForm">
 <input id="cloudInput" type="text" placeholder="粘贴公开歌单链接、分享文本或歌单 ID" aria-label="网易云歌单链接或 ID" maxlength="2048" required autocomplete="off">
 <button type="submit" id="cloudRun">导入并分析</button><button type="button" id="cloudCancel" hidden>取消</button>
 </form>
 <label><input type="checkbox" id="cloudAllow">自动下载缺少的音频。我确认有权下载、保存和分析这些录音，并遵守平台的下载许可。</label>
-<small>默认只解析清单并读取本机缓存。启用下载后按歌曲 ID 保存到 private/netease/audio，跳过受限和试听曲目。分析沿用上方模式。</small>
+<small>默认只解析清单并读取本机缓存。启用下载后按歌曲 ID 保存到 private/netease/audio，跳过受限和试听曲目。乐句与曲线分析沿用下方音频模式。C 和 F 使用本机 Python 模型，首次分析需要更长时间。补选音频会交给本机服务临时处理。</small>
 <div role="status" id="cloudState"></div>
 </div>
 </section>
@@ -395,15 +463,18 @@ button.hear[aria-pressed=true]::before{content:"■"}
 <button id="saveReport">保存报告</button>
 <button id="saveClips">保存带试听版</button></div>
 </div>
+<div id="analysisBar" hidden></div>
+<details id="versions" hidden><summary></summary><div></div></details>
 <div id="batchStatus" role="status"></div>
 <progress id="batchProgress" max="1" aria-label="歌单分析进度"></progress>
 <details id="queueBox"><summary>曲目处理记录</summary><ol id="queue"></ol></details>
 <div id="listOutcome" hidden><p id="cloudSummary" hidden></p><p id="listMetrics"></p>
 <div class="toolbar"><button id="supplement" hidden>补选本地音频</button><button id="saveOutcome">导出清单与分析状态</button></div></div>
+<article id="profileSheet" hidden></article>
 <div id="preferenceTools" hidden>
 <details class="panel" id="inclusion">
 <summary>核对翻唱和重复版本</summary>
-<p>完全相同的文件和重复歌曲 ID 已自动去重。若多个版本属于同一作品，请只勾选想保留的一个。更改后会重新计算报告和摘要，清空当前对比。盲听记录请先保存。</p>
+<p>同名歌曲、相同文件和重复歌曲 ID 已自动合并。还可手动排除其他重复版本。更改后会重新计算报告和摘要，清空当前对比。盲听记录请先保存。</p>
 <div id="includedSongs" class="pool"></div>
 <button id="recalculate">应用选择</button><small id="includeState" role="status"></small>
 </details>
@@ -460,7 +531,6 @@ button.hear[aria-pressed=true]::before{content:"■"}
 </div>
 </details>
 </div>
-<article id="profileSheet" hidden></article>
 </section>
 <section id="report" hidden>
 <div class="row"><h2 id="name"></h2><button id="clear">清空</button></div>
@@ -505,5 +575,6 @@ button.hear[aria-pressed=true]::before{content:"■"}
 <footer>建议使用 WAV、MP3 或浏览器支持的其他音频，单个文件不超过 80 MB、10 分钟。<br>歌曲模式在本机运行 Spleeter。和声、混响和伴奏残留可能影响识别。简谱按实际时间排列，默认 1=C4，未推断拍号与小节。有效帧占比不代表准确率。</footer>
 </main>
 <script src="local/engine.js"></script><script src="src/pitch.js"></script><script src="src/score.js"></script><script src="src/rhythm.js"></script><script src="src/evaluate.js"></script><script src="src/separate.js"></script><script src="src/arrangement.js"></script><script src="src/phrase-rules.js"></script><script src="src/profile.js"></script><script src="src/playlist.js"></script><script src="src/patterns.js"></script><script src="src/app.js"></script><script src="src/profile-view.js"></script><script src="src/batch.js"></script><script src="src/mapping.js"></script><script src="src/preferences.js"></script><script src="src/preference-panel.js"></script>
+<script src="src/playlist-report.js"></script>
 <script src="src/cloud.js"></script>
 </body></html>

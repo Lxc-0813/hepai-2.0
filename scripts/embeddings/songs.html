@@ -1,0 +1,139 @@
+<!doctype html><html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>合拍 · 看看你的哪两首歌最像</title>
+<style>{STYLE}
+canvas{height:auto}#detail{min-height:2em}button{margin:3px;overflow-wrap:anywhere}
+button[aria-pressed=true],.sequence{background:#164738;color:white}.example{margin:10px 0}audio{max-width:100%}
+.sequence[aria-pressed=true]{background:#ffdf94;color:#173d37}
+</style></head>
+<body><main>
+<h1>看看你的哪两首歌最像</h1>
+<p>按 MERT 余弦相似度比较所有不同作品，每对保留最相似的一处。点云按 PCA 投影到平面，橙色标出选中的一对。点选圆点或歌名试听，选择「两首连听」可对比匹配片段。</p>
+<section class="card">
+<button data-view="full">全曲</button><button data-view="sections">乐段</button><button data-view="phrases">乐句</button>
+<p id="count"></p>
+<canvas id="plot" width="1100" height="470" aria-label="音乐向量点云"></canvas>
+<p id="detail"></p>
+<audio controls></audio>
+</section>
+<section id="results"></section>
+<script>
+const {songs,views}=/*DATA*/null
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),audio=document.querySelector('audio')
+const detail=document.getElementById('detail'),results=document.getElementById('results')
+let points=[],end=0,queue=[],playing,sequence,version=0
+const name=p=>songs[p.song].title+' · '+songs[p.song].artist
+function stop(){
+  version++
+  audio.pause()
+  queue=[]
+  playing=null
+  if(sequence){
+    sequence.setAttribute('aria-pressed','false')
+    sequence.textContent='▶ 两首连听'
+    sequence=null
+  }
+}
+function play(p){
+  const request=++version
+  playing=p
+  audio.src=songs[p.song].src
+  audio.currentTime=p.start
+  end=Math.min(p.end,p.start+12)
+  detail.textContent=name(p)+'　'+p.start.toFixed(1)+'–'+end.toFixed(1)+' 秒'
+  audio.play().catch(()=>{
+    if(version!==request)return
+    stop()
+    detail.textContent='请检查本机音频位置'
+  })
+}
+function listen(p){
+  const cancel=p===playing && !audio.paused
+  stop()
+  if(!cancel)play(p)
+}
+function finish(){
+  if(!playing)return
+  if(queue.length)play(queue.shift())
+  else stop()
+}
+audio.onended=finish
+audio.ontimeupdate=()=>{if(!audio.seeking && audio.currentTime>=end)finish()}
+function draw(a,b){
+  ctx.clearRect(0,0,canvas.width,canvas.height)
+  if(a!==undefined){
+    ctx.strokeStyle='#e96a32'
+    ctx.lineWidth=3
+    ctx.beginPath()
+    ctx.moveTo(points[a].cx,points[a].cy)
+    ctx.lineTo(points[b].cx,points[b].cy)
+    ctx.stroke()
+    detail.textContent=name(points[a])+' ↔ '+name(points[b])
+  }
+  for(const [i,p] of points.entries()){
+    const selected=i===a||i===b
+    ctx.fillStyle=selected?'#d8571b':'#197759b0'
+    ctx.beginPath()
+    ctx.arc(p.cx,p.cy,selected?10:5,0,Math.PI*2)
+    ctx.fill()
+  }
+}
+canvas.onclick=event=>{
+  if(!points.length)return
+  const r=canvas.getBoundingClientRect()
+  const x=(event.clientX-r.left)*canvas.width/r.width,y=(event.clientY-r.top)*canvas.height/r.height
+  const dist=p=>(p.cx-x)**2+(p.cy-y)**2
+  const i=points.reduce((best,p,k)=>dist(p)<dist(points[best])?k:best,0)
+  draw(i,i)
+  listen(points[i])
+}
+function render(kind){
+  stop()
+  results.replaceChildren()
+  detail.textContent=''
+  for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',String(b.dataset.view===kind))
+  const view=views[kind]
+  points=view.points
+  document.getElementById('count').textContent=points.length+' 个点 · 比较 '+view.compared+' 对作品 · 展示 '+view.pairs.length+' 对'
+  for(const k of ['x','y']){
+    const bounds=points.reduce(([a,b],p)=>[Math.min(a,p[k]),Math.max(b,p[k])],[Infinity,-Infinity])
+    for(const p of points)p['c'+k]=20+(p[k]-bounds[0])/(bounds[1]-bounds[0]||1)*(k==='x'?1060:430)
+  }
+  draw(view.pairs[0]?.a,view.pairs[0]?.b)
+  for(const [i,pair] of view.pairs.entries()){
+    const row=document.createElement('article')
+    row.className='card'
+    const heading=document.createElement('h2')
+    heading.textContent=(i+1)+'　相似度 '+pair.similarity.toFixed(4)+(pair.moments?' · 回听对应乐句':'')
+    row.append(heading)
+    const clips=pair.moments?pair.moments.map(i=>views.phrases.points[i]):[points[pair.a],points[pair.b]]
+    const together=document.createElement('button')
+    together.className='sequence'
+    together.setAttribute('aria-pressed','false')
+    together.textContent='▶ 两首连听'
+    together.onclick=()=>{
+      const cancel=sequence===together
+      stop()
+      if(cancel)return
+      draw(pair.a,pair.b)
+      sequence=together
+      sequence.setAttribute('aria-pressed','true')
+      sequence.textContent='■ 停止连听'
+      queue=clips.slice(1)
+      play(clips[0])
+    }
+    row.append(together)
+    for(const p of clips){
+      const b=document.createElement('button')
+      b.textContent='▶ '+name(p)+'　'+p.start.toFixed(1)+' 秒'
+      b.onclick=()=>{draw(pair.a,pair.b);listen(p)}
+      row.append(b)
+    }
+    results.append(row)
+  }
+}
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>render(b.dataset.view)
+render('full')
+</script></main></body></html>

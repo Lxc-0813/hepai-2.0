@@ -43,7 +43,9 @@ function profilePlayback(root, rows, prepare) {
       if(cancel)return
       sequence=all
       sequence.setAttribute('aria-pressed','true')
-      queue=Array.from(all.closest('.family').querySelectorAll('.representatives .hear[data-preview]:not([data-voice])'))
+      const set=all.closest('.matchSet')
+      queue=Array.from(set?set.querySelectorAll('button[data-preview]'):
+        all.closest('.family').querySelectorAll('.representatives .hear[data-preview]:not([data-voice])'))
       if(queue.length)play(queue.shift())
       return
     }
@@ -93,9 +95,9 @@ function profilePlayback(root, rows, prepare) {
       frame = requestAnimationFrame(follow)
     }
     try {
-      if (rows) {
-        const row = rows[button.dataset.row]
-        const wav = button.dataset.voice ?
+      if (rows || (prepare && button.closest('.algorithm'))) {
+        const row = rows?.[button.dataset.row]
+        const wav = !rows ? await prepare(button.dataset) : button.dataset.voice ?
           new Blob([row.voices.get(Number(button.dataset.from))],{type:'audio/wav'}) :
           await prepare(row.file,button.dataset)
         if (current!==request) return
@@ -281,6 +283,8 @@ function renderProfile(root,p,mix) {
     excluded.map(r=>'<p>'+escape(r.name)+' · '+escape(r.error || r.skipped || r.track.reason || '手动排除')+'</p>').join('')+'</details>' : ''
   if (!count) {
     root.innerHTML = '<section class="piece"><h2>还没有足够的旋律数据</h2><p>请检查文件或选择人声更清楚、连续音符更多的录音。</p>'+skipped+'</section>'
+    const release=profilePlayback(root,p.rows,async(file,clip)=>excerptWav(await decodePreview(file),clip))
+    stopPreview=release
     return
   }
   const replay=phraseExample
@@ -338,7 +342,7 @@ function renderProfile(root,p,mix) {
     '<div class="tableWrap"><table><thead><tr><th>歌曲</th><th>同音或小步</th><th>起音间隔</th><th>短接长</th><th>BPM</th><th>估速覆盖</th><th>片段</th></tr></thead><tbody>'+detail+'</tbody></table></div>'+skipped+'</section></details>'+
     '<div class="method"><b>如何读这份报告</b><p>使用'+(mix?'分离后的人声':'清唱或独奏音轨')+'，每首歌等权。只描述这次选择的歌曲，未使用播放次数、听歌历史或其他听众数据。'+
     '短句相似不能证明歌曲有关联。合唱、伴奏残留和颤音可能引起八度或分音误差。</p>'+
-    '<p>分句依据停顿、起音间隔、长音、音高和可用拍点。整句比较只取至少 7 音且音高较连续的候选。允许局部伸缩，至少四分之三的时间位置需有双方音高。相似组最多展示 6 组，同曲翻唱和不同录音版本仍需核对。简谱对照将每句首音记作 1。</p></div>'
+    '<p>分句依据停顿、起音间隔、长音、音高和可用拍点。整句比较只取至少 7 音且音高较连续的候选。允许局部伸缩，至少四分之三的时间位置需有双方音高。每首作品只保留一个版本，优先展示不同的旋律走向。简谱对照将每句首音记作 1。</p></div>'
   const dispose=profilePlayback(root,p.rows,async (file,clip)=>excerptWav(await decodePreview(file),clip))
   let cancel
   if(p.patterns.check)displayControls(root,p.patterns.check)
@@ -349,10 +353,19 @@ function renderProfile(root,p,mix) {
   stopPreview=()=>{cancel?.();dispose()}
 }
 
-// Keep the report portable. Only the optional listening edition includes
-// audio, and only the measured phrase for each distinct example.
+function previewDataURL(blob){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader()
+    reader.onload=()=>resolve(reader.result)
+    reader.onerror=()=>reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+}
+
 async function exportProfile(withAudio,list) {
   const sheet = field('profileSheet').cloneNode(true)
+  const selection=list.cloud?prepareAnalysisExport(sheet,withAudio):null
+  const analysisScript=exportAnalysisScript(list,withAudio,selection)
   if(sheet.querySelector('.strength')?.textContent==='候选')displayControls(sheet,null)
   sheet.querySelectorAll('[data-sequence]').forEach(b=>b.setAttribute('aria-pressed','false'))
   sheet.querySelectorAll('.sounding,.aligned').forEach(n=>n.classList.remove('sounding','aligned'))
@@ -360,37 +373,37 @@ async function exportProfile(withAudio,list) {
   const {signal} = list.controller
   const buttons = Array.from(sheet.querySelectorAll('button[data-preview]'))
   const nonce = crypto.randomUUID().replaceAll('-','')
+  const archives=[]
   if (withAudio) {
+    const ranges=list.analysis?analysisRanges(list.analysis.states):new Map()
     const sources = new Map()
     for (const button of buttons) {
       button.setAttribute('aria-pressed','false')
+      if(button.closest('.algorithm'))continue
       sources.set(button.dataset.preview,button.dataset)
     }
     const rows = new Set(Array.from(sources.values(),x=>Number(x.row)))
+    for(const index of ranges.keys())rows.add(index)
     let done = 0
     for (const index of rows) {
       signal.throwIfAborted()
       status.textContent = '正在截取本地试听片段　'+(++done)+' / '+rows.size
       const decoded = await decodePreview(list.rows[index].file)
+      if(ranges.has(index))archives.push(await archivePreviews(list,index,decoded,ranges.get(index)))
       for (const [id,clip] of sources) {
         if (Number(clip.row)!==index) continue
         signal.throwIfAborted()
         const sound = document.createElement('span')
         sound.hidden = true
         sound.id = id
-        sound.dataset.src = await new Promise((resolve,reject)=>{
-          const reader = new FileReader()
-          reader.onload = ()=>resolve(reader.result)
-          reader.onerror = ()=>reject(reader.error)
-          reader.readAsDataURL(clip.voice ? new Blob([list.rows[index].voices.get(Number(clip.from))],
-            {type:'audio/wav'}) : excerptWav(decoded,clip))
-        })
+        sound.dataset.src = await previewDataURL(clip.voice ? new Blob([list.rows[index].voices.get(Number(clip.from))],
+          {type:'audio/wav'}) : excerptWav(decoded,clip))
         sheet.append(sound)
       }
     }
   } else {
-    sheet.querySelector('.rateLine').remove()
-    sheet.querySelector('#clipInfo').textContent = '简谱按 1 = C4 标注。乐句起止时间对应原始文件，此报告不含音频。'
+    sheet.querySelector('.rateLine')?.remove()
+    if(sheet.querySelector('#clipInfo'))sheet.querySelector('#clipInfo').textContent = '简谱按 1 = C4 标注。乐句起止时间对应原始文件，此报告不含音频。'
     sheet.querySelectorAll('.familyControls').forEach(n=>n.remove())
     sheet.querySelectorAll('.family').forEach(n=>n.open=true)
     for(const info of sheet.querySelectorAll('.phraseHead small')) info.textContent=info.textContent.replace(/^回放 /,'片段 ')
@@ -404,15 +417,18 @@ async function exportProfile(withAudio,list) {
   }
   signal.throwIfAborted()
   const style = Array.from(document.querySelectorAll('style'),s=>s.textContent).join('\n')
-  const script = withAudio ? '<script nonce="'+nonce+'">('+profilePlayback.toString()+
-    ')(document.getElementById("profileSheet"))<'+'/script>' : ''
+  const reader=archives.length?[pcmWav,excerptWav,archivedPreviewReader].map(f=>f.toString()).join('\n')+'\n':''
+  const playback=withAudio?reader+'('+profilePlayback.toString()+')(document.getElementById("profileSheet"),null,'+
+    (reader?'archivedPreviewReader()':'null')+');':''
+  const script = withAudio||list.analysis ? '<script nonce="'+nonce+'">'+playback+
+    analysisScript+'<'+'/script>' : ''
   const html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'+
     '<meta name="viewport" content="width=device-width, initial-scale=1">'+
-    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; media-src data:; script-src \'nonce-'+nonce+'\'">'+
+    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; media-src data: blob:; script-src \'nonce-'+nonce+'\'">'+
     '<title>合拍 · 我的听歌偏好</title><style>'+style+'</style></head><body><main>'+
-    sheet.outerHTML+'</main>'+script+'</body></html>'
+    sheet.outerHTML+'</main>'
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}))
+  link.href = URL.createObjectURL(new Blob([html,...archives,script,'</body></html>'],{type:'text/html;charset=utf-8'}))
   link.download = '合拍-我的听歌偏好'+(withAudio?'（含试听）':'')+'.html'
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),30000)

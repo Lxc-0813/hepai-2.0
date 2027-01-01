@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src file:">
-<title>合拍 · 歌曲结构与高潮候选</title>
+<title>合拍 · 歌曲结构与高潮筛选</title>
 <style>
 *{box-sizing:border-box}
 :root{--green:#114b3d;--ink:#17382e;--muted:#546c61;--line:#d7e1d9;--yellow:#ffed35}
@@ -94,7 +94,7 @@ footer{margin-top:16px;padding:4px}
 </head>
 <body>
 <main>
-<header><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#114b3d"/><path d="M8 17v3m5-8v13m5-18v22m5-16v9m5-7v5" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>合拍<small>实验 C　/　歌曲结构</small></div><small id="total"></small></header>
+<header><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#114b3d"/><path d="M8 17v3m5-8v13m5-18v22m5-16v9m5-7v5" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>合拍<small>All-In-One　/　高潮筛选</small></div><small id="total"></small></header>
 <div class="filters" id="filters"></div>
 <section class="card">
 <div class="nav"><input type="search" id="search" placeholder="搜索歌曲或歌手" aria-label="搜索歌曲或歌手"><select id="song" aria-label="歌曲"></select><button id="prev">上一首</button><span id="number"></span><button id="next">下一首</button></div>
@@ -103,19 +103,19 @@ footer{margin-top:16px;padding:4px}
 <div class="bar"><div><h1 id="title"></h1><p id="artist"></p></div><span id="clock"></span></div>
 <div id="timeline"><canvas id="wave" width="2000" height="136" aria-label="原曲半秒能量包络，点击定位到对应乐段"></canvas><div id="strip"></div><div id="focus"></div><div id="needle"></div></div>
 <div id="ticks"></div><div id="legend" class="legend"></div>
-<div class="controls"><button id="play" class="primary" aria-pressed="false">▶ 播放本段</button><button id="context">含前后 3 秒</button><button id="chain">连听候选</button><select id="speed" aria-label="播放速度"><option value="1">原速</option><option value=".8">0.8 倍速</option></select><p id="status" role="status">点击彩条可定位并回听原曲</p></div>
+<div class="controls"><button id="play" class="primary" aria-pressed="false">▶ 播放本段</button><button id="context">含前后 3 秒</button><button id="chain">连听高潮候选</button><select id="speed" aria-label="播放速度"><option value="1">原速</option><option value=".8">0.8 倍速</option></select><p id="status" role="status">点击彩条可定位并回听原曲</p></div>
 <div id="selected"><span id="active"></span><p id="current"></p></div>
 <audio id="audio" preload="metadata"></audio>
 </div></section>
 <div id="results">
 <section class="card">
-<div class="row"><h2>哪些段落值得再听？</h2><small id="compare"></small></div>
+<div class="row"><h2>高潮筛选 · 候选乐段</h2><small id="compare"></small></div>
 <div id="modes" class="tab"></div><p id="method"></p>
 <div id="choices"></div>
 </section>
 <details class="card"><summary id="allLabel">全部乐段</summary><div id="sections"></div></details>
 </div>
-<details class="card"><summary>怎样读这次实验</summary>
+<details class="card"><summary>怎样读这份分析</summary>
 <p id="overall"></p>
 <p>All-In-One 的八组 Harmonix 权重预测乐段边界和功能。相邻两个副歌标签可能是同一副歌的前后半段。「未定」指模型给出起止标签。模型不单列预副歌，边界可能偏移。</p>
 <p>候选按整段比较，不做句内切片。默认排序参考主唱的音区、持续高音、曲内重复、响度和配器变化。切换对照只改变排序，保留同一组边界。配器丰富度根据频带分布估计，无法据此数出乐器数量。</p>
@@ -289,7 +289,7 @@ $('search').oninput=filterSongs
 $('song').onchange=e=>load(Number(e.target.value))
 $('prev').onclick=()=>load(visible[(visible.indexOf(index)+visible.length-1)%visible.length])
 $('next').onclick=()=>load(visible[(visible.indexOf(index)+1)%visible.length])
-put('total',summary.tracks+' 首　·　'+summary.sections+' 个乐段　·　'+summary.candidates+' 个候选')
+put('total',summary.tracks+' 首　·　'+summary.sections+' 个乐段　·　'+summary.candidates+' 个高潮候选')
 put('overall',summary.chorusTracks+' 首歌识别到副歌。未给副歌加分时，首选位于副歌的有 '+(summary.top.independent.chorus||0)+' 首。加入配器信息后，有 '+summary.changed+' 首的首选与只加响度时不同。')
 filterSongs()
 </script></body></html>

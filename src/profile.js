@@ -142,7 +142,9 @@ function samplePhrasePairs(valid,random=Math.random,context) {
 }
 
 function listeningProfile(rows,context,discover) {
-  const valid = rows.filter(r=>r.track && !r.track.reason && !r.omitted)
+  const dedupe=typeof module==='undefined'?uniqueWorks:require('./playlist.js').uniqueWorks
+  const selected = dedupe(rows.filter(r=>r.track && !r.omitted))
+  const valid = selected.filter(r=>!r.track.reason)
   const sum = f => valid.reduce((v,r)=>v+f(r.track),0)
   const duration = sum(t=>t.duration)
   const meanBins = [0,1,2,3].map(i=>sum(t=>t.bins[i])/(valid.length||1))
@@ -177,7 +179,7 @@ function listeningProfile(rows,context,discover) {
   }
   const by = f => valid.slice().sort((a,b)=>f(b.track)-f(a.track))
   const byHolds = by(t=>t.holds.length)
-  return {rows,valid,duration,meanBins,motif,patterns,
+  return {rows,selected,valid,duration,meanBins,motif,patterns,
     tempoCoverage:duration ? sum(t=>t.covered)/duration : 0,
     tempoCount:sum(t=>Number(t.bpm!==null)),
     smallCount:sum(t=>Number(small(t)>.5)), pairs:sum(t=>t.pairs),

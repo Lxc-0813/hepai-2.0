@@ -22,7 +22,7 @@ function preferenceSummary(profile) {
       Number((data.reduce((sum,x)=>sum+x[i],0)/data.length).toFixed(6)))
     axes[id]={count:data.length,distribution}
   }
-  return {format:'hepai-preferences',version:1,selected:profile.rows.length,valid:profile.valid.length,axes}
+  return {format:'hepai-preferences',version:1,selected:profile.selected.length,valid:profile.valid.length,axes}
 }
 
 function parseSummary(text) {

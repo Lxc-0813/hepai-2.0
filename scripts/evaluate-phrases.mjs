@@ -1,7 +1,8 @@
 // Reproduce route A on known-boundary fixtures and cached local measurements.
 // No network, decoder or private data required for --synthetic.
-import {readFile,writeFile,readdir,mkdir} from 'node:fs/promises'
-import {resolve,join,relative,basename,extname} from 'node:path'
+import {readFile,writeFile,mkdir} from 'node:fs/promises'
+import {resolve,join,relative} from 'node:path'
+import {localRecordings,distinctRecordings} from './local-recordings.mjs'
 import {pathToFileURL} from 'node:url'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -69,16 +70,10 @@ export function syntheticBenchmark(seed=43109) {
 
 export async function evaluateDirectory(source,manifest) {
   const folder=resolve('private/phrase-features'), output=resolve('private/phrase-a')
-  const titles=new Map()
-  if(manifest){
-    const data=JSON.parse((await readFile(manifest,'utf8')).replace(/^\uFEFF/,''))
-    for(const r of data.rows) if(r.title)titles.set(String(r.id),[r.title,r.artist].filter(Boolean).join(' · '))
-  }
   const seen=new Set(),songs=[],rows=[],rejected={},missing=[],measurements=[]
   const oldRaw=[],newRaw=[],oldCandidates=[],newCandidates=[],oldJitter=[],newJitter=[]
   let notes=0,kept=0,elapsed=0
-  for(const name of (await readdir(source)).sort()) {
-    if(!/\.(mp3|wav|flac|aac|m4a|ogg)$/i.test(name))continue
+  for(const {file:name,title,work} of distinctRecordings(await localRecordings(source,manifest))) {
     const path=join(source,name),key=createHash('sha256').update(await readFile(path)).digest('hex')
     if(seen.has(key))continue
     seen.add(key)
@@ -114,15 +109,14 @@ export async function evaluateDirectory(source,manifest) {
     oldCandidates.push(...track.phrases.map(l=>span(l.notes)))
     newCandidates.push(...track.lines.map(l=>span(l.notes)))
     const index=songs.length
-    rows.push({track,index})
+    rows.push({track,index,work})
     // Keep machine-readable, content-addressed boundaries separate from
     // the listening page. Future routes can compare the same underlying events.
     measurements.push({key,baseline:old.map(group=>[group[0].start,group.at(-1).end]),
       rules:all.map(l=>({start:l.notes[0].start,end:l.notes.at(-1).end,
         from:l.start,to:l.end,left:l.left,right:l.right,voiced:l.voiced,quality:l.quality,reject:l.reject}))})
-    const id=basename(name,extname(name))
     const audio=relative(output,path)
-    songs.push({name:titles.get(id)||id,duration:input.duration,
+    songs.push({name:title,duration:input.duration,
       src:audio===resolve(path)?pathToFileURL(path).href:audio.split(/[\\/]/).map(encodeURIComponent).join('/'),
       reason:track.reason,primary:track.lines.indexOf(track.primary),
       old:track.phrases.map(({start,end,notes})=>({start,end,count:notes.length})),

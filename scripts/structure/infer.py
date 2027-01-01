@@ -62,6 +62,7 @@ def run():
     parser = argparse.ArgumentParser()
     parser.add_argument('--prepare', action='store_true')
     parser.add_argument('--audio', type=Path, default=AUDIO)
+    parser.add_argument('--manifest', type=Path)
     parser.add_argument('--device', default='cuda' if torch.cuda.is_available() else 'cpu')
     parser.add_argument('--limit', type=int)
     args = parser.parse_args()
@@ -70,7 +71,7 @@ def run():
         return
     torch.set_num_threads(4)
     states = None
-    files = list(inventory(args.audio))[:args.limit]
+    files = list(inventory(args.audio, args.manifest))[:args.limit]
     failed = 0
     for i, (_, key) in enumerate(files, 1):
         output = CACHE / (key + '.sections-v1.json')
