@@ -38,11 +38,11 @@ async function createSeparator(assets) {
 
 // Periodic Hann windows overlap by 75%. Four squared windows sum to 1.5.
 // Keep 16 context frames on either side of each patch, emit the central frames once.
-async function separate(channels, predict, progress = () => {}) {
+async function separate(channels, predict, progress = () => {}, stream = null) {
   const N = 4096, hop = 1024, bins = 1024, patch = 512, margin = 16
-  const stride = patch - 2 * margin, len = channels[0].length
+  const stride = patch - 2 * margin, len = stream ? stream.length : channels[0].length
   const frames = Math.ceil(len / hop) + 3
-  const voice = new Float32Array(len)
+  const voice = new Float32Array(stream ? (stride+3)*hop : len)
   const cos = new Float32Array(N), sin = new Float32Array(N), win = new Float32Array(N)
   const reverse = new Uint16Array(N)
   for (let i = 0; i < N; i++) {
@@ -77,6 +77,11 @@ async function separate(channels, predict, progress = () => {}) {
   const re = new Float32Array(2 * block), im = new Float32Array(2 * block)
   const mag = new Float32Array(2 * block)
   for (let first = 0; first < frames; first += stride) {
+    // On disk the input and overlap-add buffer have different origins.
+    // Carry the last three hops forward, as in the full-waveform version.
+    const inputOrigin=stream ? Math.max(0,(first-margin-3)*hop) : 0
+    const outputOrigin=stream ? Math.max(0,(first-3)*hop) : 0
+    if (stream) channels=stream.read(inputOrigin,Math.min(len,(first+stride+margin)*hop)-inputOrigin)
     mag.fill(0)
     const count = Math.min(stride, frames - first)
     for (let ch = 0; ch < channels.length; ch++) {
@@ -86,7 +91,7 @@ async function separate(channels, predict, progress = () => {}) {
         if (frame < 0 || frame >= frames) continue
         const origin = (frame - 3) * hop
         const base = ch * block + t * bins
-        for (let i = 0; i < N; i++) real[i] = (data[origin + i] || 0) * win[i]
+        for (let i = 0; i < N; i++) real[i] = (data[origin + i - inputOrigin] || 0) * win[i]
         imag.fill(0)
         fft(-1)
         re.set(real.subarray(0, bins), base)
@@ -108,10 +113,18 @@ async function separate(channels, predict, progress = () => {}) {
       fft(1)
       const origin = (first + t - 3) * hop
       for (let i = Math.max(0, -origin); i < Math.min(N, len-origin); i++)
-        voice[origin + i] += real[i] * win[i] / (1.5 * N)
+        voice[origin + i - outputOrigin] += real[i] * win[i] / (1.5 * N)
+    }
+    if (stream) {
+      const until=Math.min(len,(first+count-3)*hop)
+      const n=until-outputOrigin
+      stream.write(outputOrigin,voice.subarray(0,n),channels,outputOrigin-inputOrigin)
+      voice.copyWithin(0,n)
+      voice.fill(0,voice.length-n)
     }
     progress((first + count) / frames)
   }
+  if (stream) return
   // Mono previews are complementary before 16-bit output quantization.
   const backing = channels[0]
   for (let i = 0; i < len; i++) {

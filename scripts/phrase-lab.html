@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src file:">
+<title>合拍 · 规则分句对照</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#143a33;--jade:#15634f;--muted:#577069;--edge:#d9e4da;--orange:#ad4d22}
+body{margin:0;background:#f1f4ee;color:var(--ink);font:15px/1.65 "Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1040px;margin:auto;padding:30px 24px 50px}
+header,.row,.bar,.buttons,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:20px}header b{display:flex;gap:11px;align-items:center;font-size:21px}header span{letter-spacing:.09em;font-size:13px;color:var(--muted)}
+.summary{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:18px;align-items:center;background:var(--ink);padding:26px 32px;border-radius:20px;color:white}
+.summary small{display:block;color:#c6ded5}
+.summary strong{font:600 32px/1.5 system-ui,sans-serif}
+.summary .highlight{color:#ffcb91}
+h1{font-size:24px;margin:0 0 2px}
+h2{font-size:21px;margin:0;overflow-wrap:anywhere}
+p{margin:0;color:var(--muted);font-size:13px}
+.card{border:1px solid var(--edge);background:white;border-radius:20px;padding:24px 30px;margin-top:16px}
+button,select{font:inherit;color:var(--ink);background:white;border:1px solid #c8d9d1;cursor:pointer;border-radius:10px;padding:7px 14px;min-height:40px}
+button:hover,select:hover{border-color:var(--jade);background:#eff6f1}
+button:focus-visible,select:focus-visible{outline:3px solid #e6975e}
+button:disabled{opacity:.55;cursor:default}
+select{font-weight:600;min-width:0;max-width:100%;flex:1;text-overflow:ellipsis}
+.bar{margin-bottom:22px}
+#position{color:var(--muted);font-size:14px;white-space:nowrap}
+#status{color:var(--orange);font-weight:600}
+.track{display:grid;grid-template-columns:60px 1fr 64px;gap:8px;align-items:center;font-size:13px;margin:12px 0;color:var(--muted)}
+.track span:last-child{text-align:right}
+.lane{position:relative;height:34px;border-radius:5px;background:#eef2ec}
+.lane button{position:absolute;padding:0;min-height:0;top:0;height:100%;border:0;border-right:1px solid white;border-radius:3px;background:#97c2ac}
+#old button{background:#e2bb99}
+.lane button:hover,.lane button[aria-current=true]{background:var(--jade);outline:2px solid var(--jade);z-index:1}
+#old button:hover,#old button[aria-current=true]{background:var(--orange);outline-color:var(--orange)}
+.lane i{position:absolute;background:#142e2a;top:-4px;bottom:-4px;width:2px;pointer-events:none;z-index:2}
+.buttons{margin:22px 0 12px;flex-wrap:wrap}
+.buttons button{flex:1;min-width:170px;padding:11px 12px;border:0;font-weight:600}
+#play{background:var(--jade);color:#fff}
+#prior{background:#fcf0e4;color:#91451e}
+#play:hover,#prior:hover{filter:brightness(.95)}
+#speed{flex:0 0 auto;font-size:14px;padding:10px 12px}
+progress{width:100%;height:7px;display:block;accent-color:var(--jade);margin-bottom:10px}
+#segments{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+#segments button{padding:13px 14px;text-align:left}
+#segments b{display:block;font-size:15px}#segments small{color:var(--muted);display:block;margin-top:5px}
+#segments button[aria-current=true]{background:#e2f1e6;border-color:var(--jade)}
+#examples{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 0;font-size:13px}
+#examples:empty{display:none}
+#examples button{min-height:36px;border-radius:18px;padding:5px 12px}
+#examples button[aria-current=true]{color:white;background:var(--jade);border-color:var(--jade)}
+footer{padding:18px 4px;color:var(--muted);font-size:13px}
+@media(max-width:780px){.summary,#segments{grid-template-columns:1fr 1fr}.card,.summary{padding:18px}.summary strong{font-size:24px}}
+@media(max-width:560px){main{padding:16px 12px}h1,h2{font-size:18px}#segments{grid-template-columns:1fr}.bar{flex-wrap:wrap;gap:7px}.bar select{flex-basis:100%;order:-1}.row{flex-wrap:wrap;gap:3px 12px}.track{grid-template-columns:42px 1fr 45px}.summary{gap:10px;grid-template-columns:repeat(3,1fr)}.summary>div:first-child{grid-column:1/-1}.summary small{font-size:11px}.summary strong{font-size:21px}.buttons button{min-width:100%}#speed{width:100%}header span{font-size:11px}footer{display:block}}
+</style></head>
+<body><main>
+<header><b><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#15634f" rx="11"/><path stroke="white" stroke-width="3" stroke-linecap="round" d="M8 17v3m5-8v13m5-18v22m5-16v9m5-7v5"/></svg>合拍</b><span>本机实验　/　A · 规则分句</span></header>
+<div class="summary"><div><h1>同一段歌，两种分法</h1><small id="total"></small></div>
+<div><small>旧版候选中位时长</small><strong id="oldMedian"></strong> 秒</div>
+<div><small>新候选中位时长</small><strong class="highlight" id="newMedian"></strong> 秒</div>
+<div><small>新候选总数</small><strong id="lineCount"></strong> 句</div></div>
+<div id="examples"></div>
+<section class="card">
+<div class="bar"><button id="back">上一首</button><select id="songs" aria-label="选择歌曲"></select><button id="forward">下一首</button><span id="position"></span></div>
+<div class="row"><h2 id="name"></h2><p id="time"></p></div>
+<p id="selection"></p>
+<div class="track"><span>旧版</span><div id="old" class="lane"></div><span id="oldCount"></span></div>
+<div class="track"><span>规则 A</span><div id="lines" class="lane"></div><span id="newCount"></span></div>
+<p>点击时间条选择片段。深橙和深绿标记新旧候选，仅重叠时提供对照。两者都播放原曲。</p>
+<div class="buttons"><button id="prior"></button><button id="play"></button>
+<select id="speed" aria-label="速度"><option value="1">原速</option><option value=".8">0.8 倍速</option><option value=".65">0.65 倍速</option></select></div>
+<progress id="progress" value="0" max="1"></progress>
+<div class="row"><p id="status" role="status"></p><p id="detail"></p></div>
+<audio id="audio" preload="metadata"></audio>
+</section>
+<section class="card"><div class="row"><h2>逐句浏览</h2><p>按起点排序 · 点击切换试听区间</p></div><div id="segments"></div></section>
+<footer>统计时长取首音到尾音，播放时保留少量首尾余量。时长变化不能代表句界准确率。<br>此页只引用本机缓存，移走原曲后无法播放。</footer>
+</main>
+<script>
+'use strict'
+const {songs,summary}=/*LOCAL_DATA*/
+const el=id=>document.getElementById(id),audio=el('audio')
+const put=(id,text)=>el(id).textContent=text
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t*10)%10
+const seconds=l=>(l.end-l.start).toFixed(2)+' 秒'
+const range=l=>fmt(l.start)+' – '+fmt(l.end)
+put('total',songs.length+' 首 · '+Math.floor(summary.duration/3600)+' 小时 '+Math.floor(summary.duration%3600/60)+' 分钟')
+put('oldMedian',summary.baseline.candidates.median?.toFixed(2)??'—')
+put('newMedian',summary.rules.candidates.median?.toFixed(2)??'—')
+put('lineCount',summary.rules.candidates.count)
+songs.forEach((s,i)=>el('songs').add(new Option((i+1)+'　'+s.name,i)))
+let song,line,old,playing,frame,token=0
+const cursors=['old','lines'].map(()=>document.createElement('i'))
+function label(){
+  for(const [id,clip,title] of [['play',line,'新乐句'],['prior',old,'旧片段']]){
+    el(id).disabled=!clip
+    put(id,clip?(clip===playing?'■　停止':'▶　'+title+'　'+seconds(clip)):'无对应'+title)
+  }
+}
+function stop(){
+  token++
+  cancelAnimationFrame(frame)
+  audio.pause()
+  playing=null
+  cursors.forEach(c=>c.hidden=true)
+  label()
+}
+async function play(clip){
+  const same=clip===playing
+  stop()
+  if(!clip||same){put('status','已停止');return}
+  const id=token
+  playing=clip
+  label()
+  put('status','正在读取原曲…')
+  const update=()=>{
+    if(id!==token)return
+    const t=audio.currentTime
+    if(t>=clip.end||audio.ended){stop();put('status','本段播放结束');el('progress').value=1;return}
+    el('progress').value=(t-clip.start)/(clip.end-clip.start)
+    cursors.forEach(c=>{c.hidden=false;c.style.left=100*t/song.duration+'%'})
+    put('status',(clip===old?'旧片段　':'新乐句　')+fmt(t)+' / '+fmt(clip.end))
+    frame=requestAnimationFrame(update)
+  }
+  try {
+    audio.currentTime=clip.start
+    audio.playbackRate=Number(el('speed').value)
+    await audio.play()
+    update()
+  }catch(e){if(id===token){stop();put('status','无法播放，请检查本机缓存和浏览器的本地文件权限。')}}
+}
+audio.ontimeupdate=()=>{if(playing&&audio.currentTime>=playing.end){stop();put('status','本段播放结束');el('progress').value=1}}
+el('play').onclick=()=>play(line)
+el('prior').onclick=()=>play(old)
+el('speed').onchange=()=>audio.playbackRate=Number(el('speed').value)
+function overlap(a,b){return Math.max(0,Math.min(a.end,b.end)-Math.max(a.start,b.start))}
+function best(items,clip){
+  let result=null,score=0
+  for(const item of items){
+    const n=overlap(item,clip)
+    if(n>score){score=n;result=item}
+  }
+  return result
+}
+function choose(clip,baseline=false){
+  stop()
+  old=baseline?clip:clip&&best(song.old,clip)
+  line=baseline?best(song.lines,clip):clip
+  el('examples').querySelectorAll('button').forEach((b,i)=>{
+    const e=summary.examples[i]
+    b.setAttribute('aria-current',String(song===songs[e.index] && old===song.old[e.oldIndex]))
+  })
+  el('progress').value=0
+  for(const id of ['old','lines','segments']){
+    const active=id==='old'?song.old.indexOf(old):song.lines.indexOf(line)
+    el(id).querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-current',String(i===active)))
+  }
+  put('selection',line?'第 '+(song.lines.indexOf(line)+1)+' 句　'+range(line)+'　·　'+line.count+' 个音　·　'+line.left+' → '+line.right:'此处没有可用的新候选句')
+  put('status',old?'旧片段　'+range(old):'没有重叠的旧候选')
+  put('detail',line?'首尾音跨度 '+line.span.toFixed(2)+' 秒　·　音符覆盖 '+line.voiced+'%':'')
+  label()
+}
+function select(i){
+  stop()
+  song=songs[i]
+  el('songs').selectedIndex=i
+  audio.src=song.src
+  put('name',song.name)
+  put('position',(i+1)+' / '+songs.length)
+  put('time','全曲 '+fmt(song.duration))
+  put('oldCount',song.old.length+' 段')
+  put('newCount',song.lines.length+' 句')
+  for(const [n,key] of ['old','lines'].entries()){
+    const lane=el(key)
+    lane.replaceChildren()
+    for(const clip of song[key]){
+      const b=document.createElement('button')
+      b.title=range(clip)+' · '+seconds(clip)
+      b.setAttribute('aria-label',(n?'新乐句 ':'旧片段 ')+b.title)
+      b.style.left=100*clip.start/song.duration+'%'
+      b.style.width=100*(clip.end-clip.start)/song.duration+'%'
+      b.onclick=()=>choose(clip,!n)
+      lane.append(b)
+    }
+    lane.append(cursors[n])
+  }
+  el('segments').replaceChildren(...song.lines.map((l,k)=>{
+    const b=document.createElement('button')
+    const a=document.createElement('b'),d=document.createElement('small')
+    a.textContent=String(k+1).padStart(2,'0')+'　'+range(l)
+    d.textContent=seconds(l)+'　·　'+l.count+' 音　·　'+l.right
+    b.append(a,d)
+    b.onclick=()=>{choose(l);el('name').scrollIntoView({block:'center'})}
+    return b
+  }))
+  const main=song.lines[song.primary]
+  choose(main&&best(song.old,main)?main:song.lines.find(c=>best(song.old,c))||main)
+}
+el('songs').onchange=e=>select(e.target.selectedIndex)
+el('forward').onclick=()=>select((el('songs').selectedIndex+1)%songs.length)
+el('back').onclick=()=>select((el('songs').selectedIndex+songs.length-1)%songs.length)
+if(summary.examples.length){
+  el('examples').append('跨曲局部匹配 · 选择一例，对照原片段与完整乐句')
+  summary.examples.forEach((e,i)=>{
+    const button=document.createElement('button')
+    button.textContent='例 '+(i+1)+'　'+e.match.toFixed(2)+' → '+e.play.toFixed(2)+' 秒'
+    button.onclick=()=>{select(e.index);choose(song.old[e.oldIndex],true)}
+    el('examples').append(button)
+  })
+  el('examples').querySelector('button').click()
+}else select(0)
+</script></body></html>

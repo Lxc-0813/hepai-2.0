@@ -94,7 +94,7 @@ function recommendTracks(profile,other) {
 }
 
 // Verify the displayed feature on the exact local phrase before offering it.
-function preferenceExample(profile,axis) {
+function preferenceExample(profile,axis,context) {
   const target=axis.items.indexOf(axis.shared)
   let best=0, example
   for (const row of profile.valid) {
@@ -111,6 +111,7 @@ function preferenceExample(profile,axis) {
       continue
     }
     for(const clip of row.track.phrases) {
+      if(context && !context(row.track,clip)) continue
       const hits=[]
       for (const [i,step] of clip.steps.entries()) {
         const jump=Math.abs(step), s=clip.notes[i+1].start-clip.notes[i].start
