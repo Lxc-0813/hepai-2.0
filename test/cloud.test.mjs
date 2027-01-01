@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtemp,readFile,readdir,unlink,rmdir,writeFile} from 'node:fs/promises'
+import {mkdtemp,realpath,readFile,readdir,unlink,rmdir,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {createLibrary} from '../scripts/netease/library.mjs'
@@ -16,7 +16,8 @@ const fixture=()=>Response.json({code:200,playlist:{trackIds:[2,1,3,4,5,6,7,2],t
   {id:5,name:'不可下载',fee:0,status:0,privilege:{dl:0}},{id:6,name:'未知',status:0}]}})
 const resolve=(id,signal)=>resolvePlaylist(id,signal,async()=>fixture(),async()=>null)
 async function temporary(t) {
-  const dir=await mkdtemp(join(tmpdir(),'hepai-local-test-'))
+  // macOS exposes /var via a symlink. Storage requires a direct directory.
+  const dir=await mkdtemp(join(await realpath(tmpdir()),'hepai-local-test-'))
   t.after(async()=>{
     for (const f of await readdir(dir)) await unlink(join(dir,f))
     await rmdir(dir)

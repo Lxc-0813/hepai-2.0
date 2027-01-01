@@ -1,5 +1,5 @@
 // Shared by the local browser worker and Node tests. Input is 12 kHz mono PCM.
-function analyzePitch(samples, progress = () => {}, separated = false) {
+function analyzePitch(samples, progress = () => {}, separated = false, confidence = null) {
   const rate = 12000, hop = 360, size = 384, maxLag = 160
   // Residual backing can make the first vocal trough slightly shallower
   // than the one at twice its period. Still require support in a nearby frame.
@@ -45,7 +45,10 @@ function analyzePitch(samples, progress = () => {}, separated = false) {
       if (i < 2 || scores[i] > threshold || scores[i] >= scores[i-1] || scores[i] > scores[lag]) continue
       const curvature = scores[i-1] + scores[lag] - 2 * scores[i]
       const period = i + 0.5 * (scores[i-1] - scores[lag]) / curvature
-      if (period >= 11.95 && period <= maxLag + 0.1) raw[frame] = rate / period
+      if (period >= 11.95 && period <= maxLag + 0.1) {
+        raw[frame] = rate / period
+        if (confidence) confidence[frame] = 1 - scores[i]
+      }
       break
     }
   }
