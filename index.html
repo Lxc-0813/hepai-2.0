@@ -8,7 +8,7 @@
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box} [hidden]{display:none!important}
-:root{--green:#164738;--muted:#516b61;--paper:#f7f7ef;--accent:#ec673d}
+:root{--green:#164738;--muted:#516b61;--paper:#f7f7ef;--accent:#ec673d;--highlight:#ffea00}
 body{margin:0;background:var(--paper);color:var(--green);font:16px/1.65 "PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1030px;margin:auto;padding:0 5vw 48px}
 header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}
@@ -63,8 +63,8 @@ canvas{height:155px}
 #score button::after{content:"";height:4px;border-radius:4px;position:absolute;inset:auto 2px 4px;background:#8ea99b}
 #score button.gap{font-size:17px;color:#819187}
 #score button.gap::after{background:transparent}
-#score button:hover,#score button.active{background:#ffebd1;color:#ad421d}
-#score button.active::after{background:#e96b43}
+#score button:hover,#score button.active{background:var(--highlight);color:#1d281d}
+#score button.active::after{background:#1d281d}
 #score b{position:relative;font-weight:inherit}
 #score sup{position:absolute;right:100%;top:-1px;font:14px serif}
 #score i{position:absolute;left:50%;transform:translateX(-50%);font:700 12px/5px Arial;white-space:pre}
@@ -200,6 +200,38 @@ button:disabled{opacity:.5;cursor:default}
 #profileSheet .motif{grid-template-columns:1.5fr 1fr;background:#f7f8ee;border-radius:15px;padding:20px 3%;margin-top:22px;gap:20px}
 .motif svg{width:100%;max-height:120px}
 .comparison{grid-column:1/-1;min-width:0}
+.family{border:1px solid #d6e2d6;border-radius:16px;margin-top:14px;background:#f8faf5;scroll-margin:12px}
+.family[open]{border-color:#8eb7a1;background:#fff}
+.family>summary{display:grid;grid-template-columns:minmax(0,1fr) 32% 18px;align-items:center;gap:14px;padding:16px 20px;cursor:pointer;font-size:14px;line-height:1.7;color:#436156}
+.family>summary::-webkit-details-marker{display:none}
+.family>summary::after{content:"+";font:24px/1 system-ui;color:#17634b}
+.family[open]>summary::after{content:"−"}
+.family>summary strong,.family>summary small{display:block}
+.family>summary small{font-weight:600;letter-spacing:.03em;font-size:13px;color:#24654c}
+.family>summary strong{color:#143e33;font-size:19px;margin:4px 0}
+.strength{display:inline-block;background:#e8eee7;padding:1px 8px;border-radius:6px;font-size:12px;color:#48594e}
+.strength.leading{background:#165a42;color:#fff}
+#profileSheet .controlInfo{border-left:3px solid #27644d;padding-left:12px;font-size:13px}
+.controlResult{display:block}
+.family svg{width:100%}
+.family .comparison{padding:0 20px 12px}
+.familyControls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid #dfe8de;padding:14px 0 6px;font-size:13px;color:#48645a}
+#profileSheet .familyControls .hear{color:white;background:#165a42;flex-shrink:0;padding:7px 15px;font-size:14px}
+#profileSheet .familyControls .hear[aria-pressed=true]{color:#172b23;background:var(--highlight)}
+.lineExample{display:flex;align-items:flex-start;gap:8px}
+.lineExample>i{flex:0 0 10px;height:10px;margin-top:22px;border-radius:50%}
+.lineExample .excerpt{flex:1;min-width:0}
+.family .comparison details summary,.statsDetails>summary{cursor:pointer;color:#235f47;font-size:14px}
+#profileSheet .evidence{padding:10px 12px;border-radius:9px;background:#f4f7ef;font-size:13px}
+.statsDetails{margin-top:12px}
+.statsDetails>summary{padding:16px 20px;border:1px solid #d9e1d3;background:white;border-radius:16px;font-size:16px;font-weight:600}
+.patternLinks a{color:#156048;font-size:12px}
+@media(max-width:620px){
+  .family>summary{grid-template-columns:minmax(0,1fr) 18px;gap:8px;padding:14px}
+  .family>summary::after{grid-area:1/2}
+  .family svg{max-height:84px;grid-column:1/-1}
+  .family .comparison{padding:0 12px 8px}
+}
 .excerpt{min-width:0;max-width:100%;padding:8px 0;text-align:left}
 .phraseHead{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:space-between}
 .phraseHead small{font-size:12px}
@@ -213,10 +245,14 @@ button:disabled{opacity:.5;cursor:default}
 .tone .above{bottom:100%}.tone .below{top:100%}
 .tone small{font:12px/1.5 monospace;margin-top:9px}
 .tone u{height:3px;border-radius:4px;background:#4c8d72}
-.tone.featured{background:#daefd6}
-.tone.sounding{color:#8b310a;background:#ffdab1;box-shadow:inset 0 0 0 2px #e76c3d}
-.tone.sounding u{background:#d66030}
-.tone.aligned{box-shadow:inset 0 0 0 2px #e8884e}
+.tone.featured,.tone.sounding{background:var(--highlight);color:#18261b;box-shadow:inset 0 0 0 1px #897500}
+.tone:is(.featured,.sounding) small{color:inherit}
+.tone:is(.featured,.sounding) u{background:currentColor}
+.tone.sounding{box-shadow:inset 0 0 0 3px #18261b}
+.tone.aligned{outline:2px dashed #134834;outline-offset:-3px}
+#profileSheet .trackGuide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px 20px;padding:14px 16px;background:#f5f7ef;border-radius:12px;margin-top:14px}
+#profileSheet .trackGuide p{margin:0;font-size:13px}
+#profileSheet .trackGuide b{color:var(--green);display:block;font-size:14px}
 #profileSheet :is(.movement,.motif)>div{min-width:0}
 #profileSheet td .excerpt{width:264px}
 #profileSheet .excerpt .hear{font-size:12px;padding:5px 8px}
@@ -405,8 +441,8 @@ button.hear[aria-pressed=true]::before{content:"■"}
 <button id="saveVotes" hidden>保存本机盲听记录（含曲名）</button>
 </section></div></details>
 <details class="panel" id="editExamples">
-<summary>调整报告中的乐句示例</summary>
-<p>如果自动选的片段不合适，可以回听同一首歌中的其他候选句。「就是这段」只改变逐首示例，整个歌单的统计保持不变。</p>
+<summary>逐首浏览乐句 · 调整报告示例</summary>
+<p>按时间浏览整首歌的候选句，查看切分依据。选「就是这段」只改变逐首示例，整个歌单的统计保持不变。</p>
 <div class="toolbar"><select id="chooseSong" aria-label="选择曲目"></select>
 <select id="choosePhrase" aria-label="选择乐句"></select></div>
 <div id="candidate"></div>
@@ -468,6 +504,6 @@ button.hear[aria-pressed=true]::before{content:"■"}
 </section>
 <footer>建议使用 WAV、MP3 或浏览器支持的其他音频，单个文件不超过 80 MB、10 分钟。<br>歌曲模式在本机运行 Spleeter。和声、混响和伴奏残留可能影响识别。简谱按实际时间排列，默认 1=C4，未推断拍号与小节。有效帧占比不代表准确率。</footer>
 </main>
-<script src="local/engine.js"></script><script src="src/pitch.js"></script><script src="src/score.js"></script><script src="src/rhythm.js"></script><script src="src/evaluate.js"></script><script src="src/separate.js"></script><script src="src/arrangement.js"></script><script src="src/profile.js"></script><script src="src/playlist.js"></script><script src="src/app.js"></script><script src="src/profile-view.js"></script><script src="src/batch.js"></script><script src="src/mapping.js"></script><script src="src/preferences.js"></script><script src="src/preference-panel.js"></script>
+<script src="local/engine.js"></script><script src="src/pitch.js"></script><script src="src/score.js"></script><script src="src/rhythm.js"></script><script src="src/evaluate.js"></script><script src="src/separate.js"></script><script src="src/arrangement.js"></script><script src="src/phrase-rules.js"></script><script src="src/profile.js"></script><script src="src/playlist.js"></script><script src="src/patterns.js"></script><script src="src/app.js"></script><script src="src/profile-view.js"></script><script src="src/batch.js"></script><script src="src/mapping.js"></script><script src="src/preferences.js"></script><script src="src/preference-panel.js"></script>
 <script src="src/cloud.js"></script>
 </body></html>

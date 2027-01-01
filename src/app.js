@@ -77,13 +77,12 @@ async function processAudio({data:{channels, assets, pulses, band, summaryOnly}}
       if (band) result.band = {...band,accents:beatAccents(pulses,result.rhythm)}
       delete result.levels
       if (summaryOnly) {
-        const track=profileTrack({...result,events})
+        const track=profileTrack({...result,events,pulses})
         // Keep only eligible, already bounded vocal excerpts. Never put
         // audio in the statistics object that is used for comparison.
         const voices=new Map()
         if (band && !track.reason) {
-          for (const clip of [track.example,...track.phrases,...track.holds]) {
-            if (!clip || clip.notes.length<2 || voices.has(clip.start)) continue
+          for (const clip of track.lines) {
             const data=channels[0].subarray(Math.round(clip.start*12000),Math.round(clip.end*12000))
             voices.set(clip.start,pcmWav(data,12000))
           }
@@ -99,7 +98,7 @@ async function processAudio({data:{channels, assets, pulses, band, summaryOnly}}
 function audioWorker() {
   const code = [createSeparator, separate, pcmWav, analyzePitch, articulate, transcribe,
     backingPulses, estimateRhythm, arrangement, beatAccents,
-    profileMedian, segmentPhrases, profileTrack, processAudio]
+    profileMedian, segmentPhrases, segmentByRules, profileTrack, processAudio]
     .map(fn => fn.toString()).join('\n') + '\nself.onmessage=processAudio'
   const url = URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
   try { return new Worker(url) } finally { URL.revokeObjectURL(url) }
