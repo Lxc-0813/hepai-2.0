@@ -1,40 +1,19 @@
 # 合拍 2.0
 
-## 实验 D · 连续旋律曲线匹配
-
-两段旋律音符数量不同，人耳仍能听出相同的起伏吗？B 的跨曲骨架配对听感牵强，且常跨句。先从人声基频拟合多尺度平滑曲线，比较相对音高、斜率与曲率，用局部动态时间规整（DTW）寻找两条曲线各自的匹配起止点，允许移调和变速，无需预切乐句。输出可回听的原曲时间及对应高亮，用等时长随机配对盲测，分别记录相似感和边界自然度。
-
-**接手提示**　仅在 `exp/phrase-d-contour` 开发。优先用 Mac 串行小批量验证本地授权音频，复用可用缓存。音频、缓存和私人报告留在本机。详见[总体计划](docs/MELODY.md)和[B 版试听记录](https://github.com/Lxc-0813/hepai-2.0/blob/exp/phrase-b-repetition/docs/BRANCH-B.md#2027-01-01-首轮试听记录)。
-
-### 独立演示
-
-D 可独立演示多曲共同起伏、两两匹配和随机对照盲听。准备 Node.js 22+、FFmpeg、桌面 Chrome 和本机授权的 `../测试用例/audio/*.mp3`。仓库不含录音与私人报告。首次缺少分离模型时，先运行 `node scripts/prepare.mjs`。
-
-```sh
-node scripts/contour.mjs ../测试用例 --limit 64 --full
-```
-
-- **多曲共同起伏**　打开 `private/d64/groups.html`，选择「去重试听」，连听三首或更多歌曲的共同片段。点组内任意一对的分数，可以单独比较这两首。
-- **两两匹配**　打开 `private/d64/index.html` 按歌名搜索。两个匹配页面都需要保留原始音频目录。
-- **对照盲听**　若要盲测，请先打开 `private/d64/branch-d.html`，分别评价相似感与句界自然度，完成后再查看曲线和排名。
-
-小批量试用可运行 `node scripts/contour.mjs ../测试用例`，默认处理前 6 首并生成 `private/branch-d.html`。[实验方法与复现步骤](docs/BRANCH-D.md)
-
-- [ ] **D 改进 TODO**　在曲线匹配结果上试验[多因素重排](docs/BRANCH-D.md#todo-多因素重排)。[main 的多方案组合方式](docs/MELODY.md#main-报告的方案选择)待定。
-
----
-
 **歌单零交集，旋律也合拍。**
 
 两个人的红心歌单一首都没撞上，却可能喜欢着同一种旋律。
 
 先听清一个人喜欢的旋律，再去发现两个人的共同审美。每个发现都要能点开回听。
 
-## 旋律偏好实验 · 跨曲乐句聚类
+## 旋律偏好实验（已合入 A / C / D / F）
 
-本分支保留 A 的分句结果，从完整候选句中寻找多组跨曲走向。每组至少三首歌，可连续对比原曲，查看曲线、重点位置和组内差异。保留节奏并打乱音高顺序的随机对照在本机后台运行，完成后区分「优先试听」和「探索候选」。[复测过程与限制](docs/EVALUATION.md)
+实验分支 A、C、D、F 已合入 `main`；实验 B（同曲重复）与实验 E（独立跨曲聚类对照）暂保留在各自实验分支。多种匹配方案的最终组合方式仍待对照决定，见[main 报告的方案选择](docs/MELODY.md#main-报告的方案选择)。
 
-下表列出完整产品目标。B 的重复段校准、C 的乐段模型和个人偏好对照仍在计划中。
+- **A · 规则分句与跨曲乐句聚类**：已接入当前浏览器报告与离线导出，支持整句轮廓/节奏聚类、多曲连播、亮黄听点与 99 轮随机对照；另提供命令行评测（见 [docs/EVALUATION.md](docs/EVALUATION.md)）。
+- **C · 歌曲结构与高潮定位**：独立本机 Python 流程（All-In-One + HTDemucs），输出乐段划分与高潮候选试听页，复用 A 的音高特征缓存（见 [docs/BRANCH-C.md](docs/BRANCH-C.md)）。
+- **D · 连续旋律曲线匹配**：独立本机 Node.js 演示与对照盲听入口，支持两两匹配与三首及以上共同起伏叠图连听（见 [docs/BRANCH-D.md](docs/BRANCH-D.md)，待办：多因素重排）。
+- **F · 多粒度音乐嵌入**：独立本机 Python 流程（MERT-v1-95M），基于 A 的乐句与 C 的乐段生成 F1 个人乐句报告与 F2 双人多粒度点云匹配测试（见 [docs/F-EMBEDDINGS.md](docs/F-EMBEDDINGS.md)）。
 
 **两个人没有收藏过同一首歌，也可能都偏爱一种在各自听的曲风里并不常见的旋律。** 合拍希望让双方各自点开几首歌，听见这种共同点。
 
@@ -131,7 +110,9 @@ Windows 上双击项目根目录的 **[启动合拍.cmd](启动合拍.cmd)**。�
 
 ## 本地验证
 
-在项目目录执行 `node --test`，建议使用 Node.js 22 或以上。人工特征测试仅验证比较规则，不能代表对真实混音的识别准确率。
+在项目目录执行 `node --test`（覆盖单曲、批量、规则分句、跨曲模式与连续曲线测试）和 `node scripts/evaluate-phrases.mjs --synthetic`（A 的合成对照基准），建议使用 Node.js 22 或以上。人工特征测试仅验证比较规则，不能代表对真实混音的识别准确率。
+
+实验 C 的结构测试 `python -B test/structure_test.py` 需本地 PyTorch 与 NumPy 环境。
 
 可选的浏览器验收需要本机可用的 Playwright、Chrome 或 Edge。先打包，再执行 `node scripts/verify-browser.mjs` 或 `node scripts/verify-browser.mjs msedge`。脚本在本机生成测试音，不需要个人歌单。
 
