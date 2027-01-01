@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>合拍 · 旋律指纹核听</title>
+<style>
+:root{--ink:#152e2e;--muted:#5b706f;--line:#dfe6e2;--accent:#11695b;--tint:#e3f2ed;--paper:#f4f6f3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1232px;margin:auto;padding:26px 32px 40px}
+h1,h2,h3,p{margin:0}h1{font-size:26px;letter-spacing:.035em}h2{font-size:19px}h3{font-size:16px}
+small,.muted{color:var(--muted);font-size:13px}
+button,input,select{font:inherit;color:inherit;min-width:0;accent-color:var(--accent)}
+button,select,input[type=search]{cursor:pointer;background:white;border:1px solid #ccd8d4;border-radius:8px;padding:7px 12px}
+input[type=search]{cursor:text;width:100%}
+button:hover:enabled{background:#edf6f2;border-color:#82bcae}
+button.primary,.tab[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:white}
+button.primary:hover:enabled,.tab[aria-pressed=true]:hover{background:#095749}
+button:disabled{cursor:default;opacity:.46}
+button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #df9538;outline-offset:2px}
+.row,header,.between{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header,.between{justify-content:space-between}
+.logo{display:inline-flex;align-items:center;gap:3px;height:40px;margin-right:5px}
+.logo i{display:block;width:5px;border-radius:6px;background:var(--accent)}
+.logo i:nth-child(3){background:#d89640}
+.badge{font-size:12px;color:var(--accent);background:var(--tint);padding:3px 9px;border-radius:5px;font-weight:600}
+.panel,details{background:white;border:1px solid var(--line);border-radius:14px}
+details{margin:19px 0;padding:13px 18px}
+summary{cursor:pointer;color:var(--muted)}summary b{color:var(--ink)}details p{margin:.5em 0}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:13px;white-space:nowrap}
+th,td{padding:8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500}th:first-child,td:first-child{text-align:left}
+.scroll{overflow:auto}.tools{margin:0 0 15px}
+.layout{display:grid;grid-template-columns:minmax(288px,33%) minmax(0,1fr);gap:18px;align-items:start}
+aside{overflow:hidden}.filters{padding:15px;border-bottom:1px solid var(--line)}
+.filters .between{margin-top:10px}
+#list{height:min(61vh,640px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.entry{display:grid;grid-template-columns:30px minmax(0,1fr) 53px;align-items:center;gap:7px;border:0;border-bottom:1px solid #e8eeeb;border-radius:0;width:100%;text-align:left;padding:12px 13px}
+.entry b{font-size:15px;text-align:right;color:var(--accent)}
+.entry span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.entry[aria-current=true]{background:var(--tint);box-shadow:inset 4px 0 var(--accent)}
+.entry small{font-size:12px}.pager{padding:11px 14px}.pager button{padding:4px 10px}
+article{padding:22px;min-width:0}.score{font-size:26px;line-height:1.25;color:var(--accent);font-weight:700}
+#listener{padding:15px 0 9px;margin:14px 0 5px;border-block:1px solid var(--line)}
+#seek{flex:1;cursor:pointer}.progress{margin:10px 0 0}
+#message{color:#9c4c1d}
+.clip{margin:17px 0}.name{flex:1;min-width:140px;overflow-wrap:anywhere}
+.letter{display:inline-block;text-align:center;border-radius:8px;background:var(--tint);color:var(--accent);font-size:16px;font-weight:bold;width:33px;padding:5px 0}
+.clip.active .letter{background:var(--accent);color:white}
+.rail{height:32px;border-radius:6px;background:#edf1ef;margin:8px 0 5px;position:relative;overflow:hidden}
+.core,.onset,.cursor{position:absolute;top:0;height:100%;width:2px}
+.core{background:#ffe2a1}.onset{height:62%;top:19%;background:#70541b;border-radius:1px}
+.skipped{height:28%;top:36%;background:#9c6446}.onset.lit{background:#b43d17;box-shadow:0 0 0 2px #fff}
+.cursor{width:3px;background:#bc4221;display:none}
+#evidence{padding-top:12px;border-top:1px solid var(--line)}
+#evidence .scroll{margin:5px 0 10px}
+#evidence p{font-size:13px;color:var(--muted)}
+#feedback{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
+#feedback button{padding:5px 9px;font-size:13px}#feedback button[aria-pressed=true]{background:var(--tint);border-color:var(--accent)}
+footer{margin-top:16px}
+[hidden]{display:none!important}
+@media(max-width:800px){main{padding:16px 12px}.layout{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+#list{height:175px}.filters{padding:10px}.pager{padding:8px 12px}article{padding:14px}.row{gap:7px}h1{font-size:22px}
+.entry{padding:9px 12px}.clip .row small{font-size:12px}details{padding:10px 12px}.tools{gap:9px}
+header small{display:none}.score{font-size:23px}button,select{padding:7px 9px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="row"><span class="logo" aria-hidden="true"><i style="height:12px"></i><i style="height:23px"></i><i style="height:36px"></i><i style="height:17px"></i><i style="height:26px"></i></span>
+<h1>合拍 · 旋律指纹</h1><span class="badge">实验 G1</span></div>
+<small id="library"></small>
+</header>
+<details>
+<summary id="summary"></summary>
+<div id="audit"></div>
+</details>
+<div class="between tools">
+<div class="row"><button class="tab" id="pairs" aria-pressed="true">双曲对照</button><button class="tab" id="groups" aria-pressed="false">三曲共性</button>
+<select id="minimum" aria-label="最低排序分"></select></div>
+<div class="row">
+<label id="single"><input type="checkbox" id="best" checked> 每对只看最佳</label>
+<label><input type="checkbox" id="unique"> 去重试听</label>
+<select id="sort" aria-label="排序"><option value="score">按分数</option><option value="notes">按对应音数</option><option value="duration">按较短侧时长</option></select>
+</div></div>
+<div class="layout">
+<aside class="panel">
+<div class="filters"><input id="query" type="search" placeholder="搜索曲名或歌手" aria-label="搜索曲名或歌手">
+<div class="between"><b id="count"></b><small id="scope"></small></div></div>
+<div id="list"></div>
+<div class="between pager"><button id="prev">上一页</button><small id="page"></small><button id="next">下一页</button></div>
+</aside>
+<article class="panel">
+<p id="empty" hidden>当前条件下没有候选。可以降低最低分数或清除搜索词。</p>
+<div id="content">
+<div class="between"><div><h2 id="title"></h2><p class="muted" id="subtitle"></p></div><div class="score" id="score"></div></div>
+<div id="listener">
+<div class="between">
+<div class="row"><button class="primary" id="play">▶ 依次连听</button><button id="stop" disabled>停止</button></div>
+<div class="row"><select id="rate" aria-label="播放速度"><option value=".75">0.75×</option><option value="1" selected>原速</option><option value="1.25">1.25×</option></select>
+<label><input type="checkbox" id="context" checked> 前后多听 1.5 秒</label></div>
+</div>
+<div class="row progress"><small id="time">未播放</small><input aria-label="播放位置" type="range" id="seek" step=".01" min="0" max="1" value="0" disabled></div>
+<p role="status" id="message"></p>
+</div>
+<div id="clips"></div>
+<section id="evidence"></section>
+<div id="feedback">
+<div class="between"><div class="row"><b>听起来</b><span id="choices" class="row"></span></div><button id="export" disabled>导出核听记录</button></div>
+<small>已显示候选信息，属于明示核听。再次选择可撤销，关闭前请导出。</small>
+</div>
+</div>
+</article>
+</div>
+<footer class="muted">本机实验 · 只引用本机录音。黄色为匹配范围，长线是对应起音，短线是跳过的音，灰色仅供回听。分数未经听感校准。</footer>
+</main>
+<script>
+'use strict'
+const data=/*REPORT_DATA*/
+const $ = id => document.getElementById(id)
+const esc = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const clock = t => {
+  const ticks = Math.round(t*10)
+  return Math.floor(ticks/600)+':'+(ticks%600/10).toFixed(1).padStart(4,'0')
+}
+const pct = v => Math.round(100*v)+'%'
+const label = i => 'ABC'[i]
+const seconds = m => Math.min(...m.clips.map(c => c.end-c.start))
+const {tracks,stats,controls,thresholds,shortlist} = data
+const works = new Set(tracks.map(t => t.work)).size
+$('library').textContent = tracks.length+' 份录音　/　'+works+' 部作品　/　'+stats.compared.toLocaleString()+' 对跨曲比较'
+$('summary').innerHTML = '<b>'+stats.shortlisted+' 对录音达到 '+shortlist.toFixed(2)+' 分</b>　涉及 '+stats.works+' 部作品　·　展开查看不同门槛与打乱对照'
+function range(blockSize,key,index) {
+  const xs = controls.filter(c => c.blockSize===blockSize).map(c => c[key][index])
+  return !xs.length ? '未运行' : Math.min(...xs)+'–'+Math.max(...xs)
+}
+const skipped = new Map()
+for (const row of data.input.skipped) skipped.set(row.reason,(skipped.get(row.reason)||0)+1)
+$('audit').innerHTML = '<p>清单 '+data.input.rows+' 项，检查本机录音 '+data.input.processed+' 份，纳入 '+tracks.length+' 份。'+
+  [...skipped].map(([reason,count]) => esc(reason)+' '+count).join('，')+'。排除同作品配对 '+stats.excluded+' 对，余下 '+stats.compared+' 对中 '+stats.hitPairs+' 对有候选。</p>'+
+  '<div class="scroll"><table><thead><tr><th>最低分</th><th>双曲</th><th>逐音打乱</th><th>三音打乱</th><th>三曲</th><th>逐音打乱</th><th>三音打乱</th></tr></thead><tbody>'+
+  thresholds.map((t,i) => '<tr><td>'+t.toFixed(2)+'</td><td>'+stats.thresholds[i]+'</td><td>'+range(1,'thresholds',i)+'</td><td>'+range(3,'thresholds',i)+'</td><td>'+stats.groupThresholds[i]+'</td><td>'+range(1,'groupThresholds',i)+'</td><td>'+range(3,'groupThresholds',i)+'</td></tr>').join('')+
+  '</tbody></table></div><p>同一录音组合只数一次。保留节奏和音高分布，逐曲打乱音高或连续三音块。每种 '+(controls.length/2)+' 轮，表中为最小至最大计数。筛选线由探索数据选取，未做独立验证。</p>'+
+  '<p>过线录音对折合 '+stats.workPairs+' 对作品，有 '+stats.belowTwoSeconds+' 对的较短侧不足两秒，'+stats.withSkips+' 对在匹配范围内跳过了音符。以清单作品标识或归一化曲名去重，同名异曲和翻唱仍可能误判。</p>'+
+  '<p>加入伴奏重音后，'+stats.changed+' 对换了最佳位置。去掉重音时有 '+stats.originalAbove+' 对过线。仅在 '+stats.withAccents+' 对最佳候选里测得可比重音，不能据此判断它对听感是否有帮助。</p>'
+$('minimum').innerHTML = '<option value="0">全部分数</option>'+thresholds.map(t=>'<option value="'+t+'">≥ '+t.toFixed(2)+' 分</option>').join('')
+let mode = 'pairs', rows = [], page = 0, selected, audio, frame, queue = [], active = -1
+const size = 40, answers = new Map()
+const key = m => m.ids.join(',')+'@'+m.clips.map(c=>c.start+'-'+c.end).join(',')
+function filter() {
+  const q = $('query').value.trim().toLowerCase()
+  const seen = new Set(), used = new Map()
+  rows = data[mode].filter(m => {
+    if (m.score < Number($('minimum').value)) return false
+    if (!m.ids.some(i => (tracks[i].title+' '+tracks[i].artist).toLowerCase().includes(q))) return false
+    const id = m.ids.join()
+    if (mode==='pairs' && $('best').checked && seen.has(id)) return false
+    seen.add(id)
+    return true
+  })
+  if ($('sort').value==='notes') rows.sort((a,b) => b.path.length-a.path.length)
+  if ($('sort').value==='duration') rows.sort((a,b) => seconds(b)-seconds(a))
+  if ($('unique').checked) rows = rows.filter(m => {
+    if (m.ids.some((i,n) => used.get(i)?.some(c => c.from<m.clips[n].to && m.clips[n].from<c.to))) return false
+    m.ids.forEach((i,n) => {
+      if (!used.has(i)) used.set(i,[])
+      used.get(i).push(m.clips[n])
+    })
+    return true
+  })
+  $('count').textContent = rows.length.toLocaleString()+(mode==='groups' ? ' 组三曲' : ' 条候选')
+  $('scope').textContent = mode==='groups' ? '按最弱配对计分' : '每对最多 3 处'
+  showPage(0)
+}
+function showPage(n) {
+  page = n
+  $('page').textContent = (rows.length ? page+1 : 0)+' / '+Math.ceil(rows.length/size)
+  $('prev').disabled = !page
+  $('next').disabled = (page+1)*size>=rows.length
+  $('list').innerHTML = rows.slice(n*size,(n+1)*size).map((m,i) =>
+    '<button class="entry"><small>'+String(n*size+i+1).padStart(2,'0')+'</small><span>'+
+    m.ids.map(j=>'<span>'+esc(tracks[j].title)+'</span>').join('')+
+    '</span><b>'+m.score.toFixed(3)+'<span><small>'+m.path.length+' 音</small></span></b></button>').join('')
+  $('list').scrollTop = 0
+  Array.from($('list').children).forEach((el,i)=>el.onclick=()=>select(i))
+  select(0)
+}
+function bounds(c) { return $('context').checked ? [c.from,c.to] : [c.start,c.end] }
+function showClips() {
+  $('clips').innerHTML = selected.clips.map((c,n) => {
+    const track = tracks[selected.ids[n]], [from,to] = bounds(c)
+    const pos = time => 100*(time-from)/(to-from)+'%'
+    return '<div class="clip"><div class="row"><span class="letter">'+label(n)+'</span>'+
+      '<div class="name"><h3>'+esc(track.title)+'</h3><small>'+esc(track.artist)+'</small></div>'+
+      '<button class="one">▶ 听 '+label(n)+'</button></div>'+
+      '<div class="rail"><div class="core" style="left:'+pos(c.start)+';width:'+100*(c.end-c.start)/(to-from)+'%"></div>'+
+      c.onsets.map((t,i)=>'<i class="onset aligned" data-note="'+i+'" style="left:'+pos(t)+'"></i>').join('')+
+      c.skipped.map(t=>'<i class="onset skipped" style="left:'+pos(t)+'"></i>').join('')+
+      '<i class="cursor"></i></div><div class="between"><small>命中 '+clock(c.start)+' – '+clock(c.end)+
+      '　'+(c.end-c.start).toFixed(2)+' 秒</small><small>跳过 '+c.skipped.length+' 音　·　回放 '+clock(from)+' – '+clock(to)+'</small></div></div>'
+  }).join('')
+  document.querySelectorAll('.one').forEach((button,n)=>button.onclick=()=>start([n]))
+}
+function select(i) {
+  stop()
+  selected = rows[page*size+i]
+  $('empty').hidden = !!selected
+  $('content').hidden = !selected
+  if (!selected) return
+  Array.from($('list').children).forEach((el,n) => el.setAttribute('aria-current',n===i))
+  const m = selected, edges = m.edges || [m]
+  $('title').textContent = m.path.length+' 个对应音　·　最短 '+seconds(m).toFixed(2)+' 秒'
+  $('subtitle').textContent = mode==='groups' ? '三条配对路径指向同一批音，右侧为最低分' : '两段旋律共享同一移调量和时间比例'
+  $('score').textContent = m.score.toFixed(3)
+  showClips()
+  $('evidence').innerHTML = '<b>匹配依据</b><div class="scroll"><table><thead><tr><th>方向</th><th>指纹数</th><th>移调</th><th>时长比</th><th>平均误差</th><th>覆盖</th><th>时值</th><th>重音</th><th>得分</th></tr></thead><tbody>'+
+    edges.map((e,n) => '<tr><td>'+['A → B','A → C','B → C'][n]+'</td><td>'+e.votes+'</td><td>'+(e.shift>0?'+':'')+e.shift+
+    ' 半音</td><td>'+e.scale.toFixed(3)+'×</td><td>'+Math.round(1000*e.meanError)+' ms</td><td>'+pct(e.coverage)+'</td><td>'+pct(e.duration)+'</td><td>'+
+    (e.accent===null?'未知':pct(e.accent))+'</td><td>'+e.score.toFixed(3)+'</td></tr>').join('')+'</tbody></table></div>'+
+    '<p>覆盖按内部音符较多的一侧计算。时值比较相对音长，重音仅用邻近伴奏瞬态估计。时长比大于 1 表示后者起音更疏。回放保持各自原调。</p>'
+  refreshAnswers()
+}
+function switchMode(next) {
+  mode = next
+  for (const tab of ['pairs','groups']) $(tab).setAttribute('aria-pressed',tab===mode)
+  $('single').hidden = mode==='groups'
+  $('minimum').value = mode==='groups' ? '0' : String(shortlist)
+  filter()
+}
+for (const tab of ['pairs','groups']) $(tab).onclick=()=>switchMode(tab)
+for (const id of ['minimum','unique','best','sort']) $(id).onchange=filter
+$('query').oninput=filter
+$('prev').onclick=()=>showPage(page-1)
+$('next').onclick=()=>showPage(page+1)
+function release() {
+  cancelAnimationFrame(frame)
+  const previous = audio
+  audio = null
+  if (previous) {
+    previous.pause()
+    previous.removeAttribute('src')
+    previous.load()
+  }
+  document.querySelectorAll('.clip.active').forEach(el=>el.classList.remove('active'))
+  document.querySelectorAll('.cursor').forEach(el=>el.style.display='none')
+  document.querySelectorAll('.lit').forEach(el=>el.classList.remove('lit'))
+}
+function stop() {
+  release()
+  queue = []
+  active = -1
+  $('stop').disabled = $('seek').disabled = true
+  $('seek').value = $('seek').min = 0
+  $('message').textContent = ''
+  $('time').textContent = '未播放'
+}
+function start(indices) {
+  stop()
+  queue = indices
+  playNext()
+}
+function playNext() {
+  release()
+  if (!queue.length) { stop(); return }
+  active = queue.shift()
+  const file = tracks[selected.ids[active]].src, [from,to] = bounds(selected.clips[active])
+  const el = $('clips').children[active], cursor = el.querySelector('.cursor')
+  const sound = new Audio()
+  const clip = selected.clips[active], marks = document.querySelectorAll('.aligned')
+  let previous = -1
+  audio = sound
+  $('stop').disabled = false
+  el.classList.add('active')
+  $('time').textContent = '加载 '+label(active)
+  const seek = $('seek')
+  seek.min = from
+  seek.max = to
+  seek.value = from
+  seek.disabled = true
+  function fail() {
+    if (sound !== audio) return
+    stop()
+    $('message').textContent = '无法播放。请核对原文件路径及浏览器支持的音频格式。'
+  }
+  function update() {
+    if (sound !== audio) return
+    if (sound.currentTime >= to || sound.ended) { playNext(); return }
+    seek.value = sound.currentTime
+    $('time').textContent = label(active)+'　'+clock(sound.currentTime)
+    cursor.style.display = 'block'
+    cursor.style.left = 100*(sound.currentTime-from)/(to-from)+'%'
+    const current = sound.currentTime >= clip.end ? -1 : clip.onsets.findLastIndex(t=>t<=sound.currentTime)
+    if (current!==previous) {
+      marks.forEach(mark=>mark.classList.toggle('lit',Number(mark.dataset.note)===current))
+      previous = current
+    }
+    frame = requestAnimationFrame(update)
+  }
+  sound.onerror = fail
+  sound.onended = ()=>{if (audio===sound) playNext()}
+  sound.ontimeupdate = ()=>{if (audio===sound && sound.currentTime>=to) playNext()}
+  sound.onloadedmetadata = async ()=>{
+    if (audio !== sound) return
+    sound.currentTime = from
+    sound.playbackRate = Number($('rate').value)
+    seek.disabled = false
+    try { await sound.play(); update() } catch { fail() }
+  }
+  sound.src = file
+}
+$('seek').oninput = ()=>{ if (audio) audio.currentTime = Number($('seek').value) }
+$('rate').onchange = ()=>{ if (audio) audio.playbackRate = Number($('rate').value) }
+$('context').onchange = ()=>{ stop(); if (selected) showClips() }
+$('stop').onclick = stop
+$('play').onclick = ()=>start(selected.ids.map((_,i)=>i))
+document.addEventListener('visibilitychange',()=>{if (document.hidden) stop()})
+
+function refreshAnswers() {
+  const id = key(selected)
+  $('choices').innerHTML = ['像','不像','难判断','音符有误'].map(s =>
+    '<button aria-pressed="'+(answers.get(id)?.answer===s)+'">'+s+'</button>').join('')
+  for (const b of $('choices').children) b.onclick = ()=>{
+    const answer = b.textContent
+    if (answers.get(id)?.answer===answer) answers.delete(id)
+    else answers.set(id,{answer,recordings:selected.ids.map(i=>tracks[i].key),clips:selected.clips,
+      score:selected.score,rate:Number($('rate').value),context:$('context').checked})
+    refreshAnswers()
+  }
+  $('export').disabled = answers.size===0
+  $('export').textContent = '导出核听记录（'+answers.size+'）'
+}
+$('export').onclick = ()=>{
+  const a = document.createElement('a')
+  const record = {version:data.version,blind:false,answers:[...answers.values()]}
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(record)],{type:'application/json'}))
+  a.download = 'hepai-g1-feedback.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+switchMode('pairs')
+</script>
+</body>
+</html>
